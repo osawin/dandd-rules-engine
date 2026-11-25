@@ -1,0 +1,256 @@
+"""
+FastAPI web server for the D&D 5e Rules Engine.
+
+Exposes a single POST /query endpoint and serves a simple chat UI at /.
+Conversation history is maintained per session via a cookie.
+"""
+
+import os
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, Cookie, Response
+from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from src.rag.vectorstore import VectorStore
+from src.engine.query_engine import QueryEngine
+
+CHROMA_DIR = os.environ.get("CHROMA_DIR", "data/chroma_52")
+
+app = FastAPI(title="D&D 5e Rules Engine")
+
+# One VectorStore shared across all sessions
+_store = VectorStore(persist_dir=CHROMA_DIR)
+
+# In-memory session store: session_id -> QueryEngine
+_sessions: dict[str, QueryEngine] = {}
+
+
+def _get_engine(session_id: str) -> QueryEngine:
+    if session_id not in _sessions:
+        _sessions[session_id] = QueryEngine(_store)
+    return _sessions[session_id]
+
+
+class QueryRequest(BaseModel):
+    question: str
+
+
+class QueryResponse(BaseModel):
+    answer: str
+    cost_usd: float
+
+
+@app.post("/query", response_model=QueryResponse)
+def query(
+    req: QueryRequest,
+    response: Response,
+    session_id: str | None = Cookie(default=None),
+):
+    if not session_id:
+        session_id = str(uuid.uuid4())
+        response.set_cookie("session_id", session_id, max_age=3600)
+
+    engine = _get_engine(session_id)
+    result = engine.query(req.question)
+    return QueryResponse(answer=result.answer, cost_usd=result.total_cost_usd)
+
+
+@app.post("/reset")
+def reset(session_id: str | None = Cookie(default=None)):
+    if session_id and session_id in _sessions:
+        _sessions[session_id].reset_conversation()
+    return {"ok": True}
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    return HTMLResponse(_CHAT_HTML)
+
+
+_CHAT_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D&D 5e Rules Engine</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Georgia, serif;
+    background: #1a1510;
+    color: #e8dcc8;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  header {
+    width: 100%;
+    max-width: 760px;
+    padding: 1.2rem 1rem 0.6rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  h1 { font-size: 1.3rem; color: #c9a84c; letter-spacing: 0.03em; }
+  #reset-btn {
+    font-size: 0.75rem;
+    color: #7a6a50;
+    background: none;
+    border: 1px solid #3a3020;
+    border-radius: 4px;
+    padding: 0.25rem 0.6rem;
+    cursor: pointer;
+  }
+  #reset-btn:hover { color: #c9a84c; border-color: #c9a84c; }
+  #chat {
+    flex: 1;
+    width: 100%;
+    max-width: 760px;
+    overflow-y: auto;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .msg { display: flex; flex-direction: column; gap: 0.25rem; max-width: 90%; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.assistant { align-self: flex-start; }
+  .bubble {
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    font-size: 0.95rem;
+  }
+  .user .bubble { background: #2e2515; border: 1px solid #4a3a20; color: #e8dcc8; }
+  .assistant .bubble { background: #22190e; border: 1px solid #3a3020; color: #e8dcc8; }
+  .meta { font-size: 0.7rem; color: #5a5040; padding: 0 0.2rem; }
+  #input-row {
+    width: 100%;
+    max-width: 760px;
+    padding: 0.75rem 1rem 1.2rem;
+    display: flex;
+    gap: 0.5rem;
+  }
+  #question {
+    flex: 1;
+    background: #22190e;
+    border: 1px solid #3a3020;
+    border-radius: 8px;
+    color: #e8dcc8;
+    font-family: inherit;
+    font-size: 0.95rem;
+    padding: 0.6rem 0.8rem;
+    resize: none;
+    min-height: 44px;
+    max-height: 160px;
+  }
+  #question:focus { outline: none; border-color: #c9a84c; }
+  #send-btn {
+    background: #c9a84c;
+    color: #1a1510;
+    border: none;
+    border-radius: 8px;
+    padding: 0 1.1rem;
+    font-size: 1rem;
+    cursor: pointer;
+    font-weight: bold;
+    align-self: flex-end;
+    height: 44px;
+  }
+  #send-btn:disabled { opacity: 0.4; cursor: default; }
+  #send-btn:not(:disabled):hover { background: #e0bf6a; }
+  .thinking { color: #5a5040; font-style: italic; font-size: 0.9rem; padding: 0.4rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔ D&D 5e Rules Engine</h1>
+  <button id="reset-btn" onclick="resetConversation()">New conversation</button>
+</header>
+<div id="chat">
+  <div class="msg assistant">
+    <div class="bubble">Ask me anything about D&amp;D 5e rules — spells, monsters, conditions, class features, or general mechanics. I'll answer from the System Reference Document.</div>
+  </div>
+</div>
+<div id="input-row">
+  <textarea id="question" placeholder="Ask a rules question…" rows="1" oninput="autoResize(this)"></textarea>
+  <button id="send-btn" onclick="sendQuery()">Ask</button>
+</div>
+<script>
+const chat = document.getElementById('chat');
+const questionEl = document.getElementById('question');
+const sendBtn = document.getElementById('send-btn');
+
+questionEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuery(); }
+});
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+
+function addMessage(role, text, meta) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  div.appendChild(bubble);
+  if (meta) {
+    const m = document.createElement('div');
+    m.className = 'meta';
+    m.textContent = meta;
+    div.appendChild(m);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+async function sendQuery() {
+  const q = questionEl.value.trim();
+  if (!q) return;
+  questionEl.value = '';
+  questionEl.style.height = 'auto';
+  sendBtn.disabled = true;
+
+  addMessage('user', q);
+  const thinking = document.createElement('div');
+  thinking.className = 'thinking';
+  thinking.textContent = 'Consulting the SRD…';
+  chat.appendChild(thinking);
+  chat.scrollTop = chat.scrollHeight;
+
+  try {
+    const res = await fetch('/query', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question: q}),
+      credentials: 'include',
+    });
+    const data = await res.json();
+    thinking.remove();
+    const cost = data.cost_usd ? `$${data.cost_usd.toFixed(4)}` : '';
+    addMessage('assistant', data.answer, cost);
+  } catch (err) {
+    thinking.remove();
+    addMessage('assistant', 'Error: ' + err.message);
+  }
+  sendBtn.disabled = false;
+  questionEl.focus();
+}
+
+function resetConversation() {
+  fetch('/reset', {method: 'POST', credentials: 'include'});
+  chat.innerHTML = '<div class="msg assistant"><div class="bubble">Conversation reset. Ask me anything about D&amp;D 5e rules.</div></div>';
+}
+</script>
+</body>
+</html>
+"""

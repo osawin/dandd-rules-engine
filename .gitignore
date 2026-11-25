@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Env / secrets
+.env
+.env.*
+
+# Data — commit chroma_52 (the vector DB), skip source files and old DBs
+data/srd_52/
+data/srd/
+data/chroma/
+
+# macOS
+.DS_Store
+
+# Eval results
+results.json
