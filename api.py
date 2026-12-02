@@ -9,8 +9,9 @@ import os
 import uuid
 from pathlib import Path
 
+import anthropic
 from fastapi import FastAPI, Cookie, Response
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -54,7 +55,20 @@ def query(
         response.set_cookie("session_id", session_id, max_age=3600)
 
     engine = _get_engine(session_id)
-    result = engine.query(req.question)
+    try:
+        result = engine.query(req.question)
+    except anthropic.RateLimitError:
+        return JSONResponse(
+            status_code=503,
+            content={"answer": "The service is temporarily unavailable due to high demand. Please try again in a moment.", "cost_usd": 0.0},
+        )
+    except anthropic.APIStatusError as e:
+        if e.status_code == 529:  # overloaded
+            return JSONResponse(
+                status_code=503,
+                content={"answer": "The service is temporarily unavailable. Please try again in a moment.", "cost_usd": 0.0},
+            )
+        raise
     return QueryResponse(answer=result.answer, cost_usd=result.total_cost_usd)
 
 
