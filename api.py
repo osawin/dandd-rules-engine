@@ -201,11 +201,11 @@ _CHAT_HTML = """<!DOCTYPE html>
     <div class="bubble">Ask me anything about D&amp;D 5e rules — spells, monsters, conditions, class features, or general mechanics. I'll answer from the System Reference Document.</div>
   </div>
 </div>
-<footer>Comments, bugs, or feature requests? <a href="mailto:lerlatrw0@mozmail.com">lerlatrw0@mozmail.com</a></footer>
 <div id="input-row">
   <textarea id="question" placeholder="Ask a rules question…" rows="1" oninput="autoResize(this)"></textarea>
   <button id="send-btn" onclick="sendQuery()">Ask</button>
 </div>
+<footer>Comments, bugs, or feature requests? <a href="mailto:lerlatrw0@mozmail.com">lerlatrw0@mozmail.com</a></footer>
 <script>
 const chat = document.getElementById('chat');
 const questionEl = document.getElementById('question');
