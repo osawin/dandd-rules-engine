@@ -116,20 +116,21 @@ _CHAT_HTML = """<!DOCTYPE html>
     padding: 0.4rem 1rem 0.8rem;
     text-align: center;
     font-size: 0.72rem;
-    color: #5a5040;
+    color: #a09070;
   }
-  footer a { color: #7a6a50; text-decoration: none; }
+  footer a { color: #a09070; text-decoration: underline; }
   footer a:hover { color: #c9a84c; }
   #reset-btn {
     font-size: 0.75rem;
-    color: #7a6a50;
+    color: #a09070;
     background: none;
-    border: 1px solid #3a3020;
+    border: 1px solid #5a5040;
     border-radius: 4px;
     padding: 0.25rem 0.6rem;
     cursor: pointer;
   }
   #reset-btn:hover { color: #c9a84c; border-color: #c9a84c; }
+  #reset-btn:focus-visible { outline: 2px solid #c9a84c; outline-offset: 2px; }
   #chat {
     flex: 1;
     width: 100%;
@@ -152,7 +153,7 @@ _CHAT_HTML = """<!DOCTYPE html>
   }
   .user .bubble { background: #2e2515; border: 1px solid #4a3a20; color: #e8dcc8; }
   .assistant .bubble { background: #22190e; border: 1px solid #3a3020; color: #e8dcc8; }
-  .meta { font-size: 0.7rem; color: #5a5040; padding: 0 0.2rem; }
+  .meta { font-size: 0.7rem; color: #a09070; padding: 0 0.2rem; }
   #input-row {
     width: 100%;
     max-width: 760px;
@@ -188,7 +189,9 @@ _CHAT_HTML = """<!DOCTYPE html>
   }
   #send-btn:disabled { opacity: 0.4; cursor: default; }
   #send-btn:not(:disabled):hover { background: #e0bf6a; }
-  .thinking { color: #5a5040; font-style: italic; font-size: 0.9rem; padding: 0.4rem 0; }
+  #send-btn:focus-visible { outline: 2px solid #e8dcc8; outline-offset: 2px; }
+  .thinking { color: #a09070; font-style: italic; font-size: 0.9rem; padding: 0.4rem 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 </style>
 </head>
 <body>
@@ -196,14 +199,15 @@ _CHAT_HTML = """<!DOCTYPE html>
   <h1>⚔ D&D 5e Rules Engine</h1>
   <button id="reset-btn" onclick="resetConversation()">New conversation</button>
 </header>
-<div id="chat">
+<div id="chat" role="log" aria-live="polite" aria-label="Conversation">
   <div class="msg assistant">
     <div class="bubble">Ask me anything about D&amp;D 5e rules — spells, monsters, conditions, class features, or general mechanics. I'll answer from the System Reference Document.</div>
   </div>
 </div>
 <div id="input-row">
-  <textarea id="question" placeholder="Ask a rules question…" rows="1" oninput="autoResize(this)"></textarea>
-  <button id="send-btn" onclick="sendQuery()">Ask</button>
+  <label for="question" class="sr-only">Ask a rules question</label>
+  <textarea id="question" placeholder="Ask a rules question…" rows="1" oninput="autoResize(this)" aria-label="Ask a rules question"></textarea>
+  <button id="send-btn" onclick="sendQuery()" aria-label="Submit question">Ask</button>
 </div>
 <footer>Comments, bugs, or feature requests? <a href="mailto:lerlatrw0@mozmail.com">lerlatrw0@mozmail.com</a></footer>
 <script>
