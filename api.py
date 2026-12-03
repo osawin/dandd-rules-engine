@@ -110,6 +110,16 @@ _CHAT_HTML = """<!DOCTYPE html>
     align-items: baseline;
   }
   h1 { font-size: 1.3rem; color: #c9a84c; letter-spacing: 0.03em; }
+  footer {
+    width: 100%;
+    max-width: 760px;
+    padding: 0.4rem 1rem 0.8rem;
+    text-align: center;
+    font-size: 0.72rem;
+    color: #5a5040;
+  }
+  footer a { color: #7a6a50; text-decoration: none; }
+  footer a:hover { color: #c9a84c; }
   #reset-btn {
     font-size: 0.75rem;
     color: #7a6a50;
@@ -191,6 +201,7 @@ _CHAT_HTML = """<!DOCTYPE html>
     <div class="bubble">Ask me anything about D&amp;D 5e rules — spells, monsters, conditions, class features, or general mechanics. I'll answer from the System Reference Document.</div>
   </div>
 </div>
+<footer>Comments, bugs, or feature requests? <a href="mailto:lerlatrw0@mozmail.com">lerlatrw0@mozmail.com</a></footer>
 <div id="input-row">
   <textarea id="question" placeholder="Ask a rules question…" rows="1" oninput="autoResize(this)"></textarea>
   <button id="send-btn" onclick="sendQuery()">Ask</button>
