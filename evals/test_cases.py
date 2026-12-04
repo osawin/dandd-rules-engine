@@ -76,6 +76,7 @@ TEST_CASES: list[TestCase] = [
         must_contain=["6", "15"],
         category="condition",
         difficulty="medium",
+        notes="SRD 5.2.1: 6 levels, cumulative D20 Test penalty of -2 per level and Speed -5 ft per level (so level 3 = -6 to D20 Tests, -15 ft Speed). The Tireless feat does remove one Exhaustion level on a Short Rest — this is correct per SRD 5.2.1 and should not be penalised.",
     ),
 
     # ── List / completeness questions ───────────────────────────────────────
