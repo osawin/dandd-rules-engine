@@ -65,6 +65,26 @@ def split_by_h2(text: str, section_prefix: str, out_dir: Path) -> int:
     return written
 
 
+def split_by_h3_mark(text: str, section_prefix: str, out_dir: Path) -> int:
+    """Split text at ### **<mark>Name</mark>** headers (used by Animals section).
+    Returns count of files written."""
+    chunks = re.split(r"(?=^### \*\*<mark>)", text, flags=re.MULTILINE)
+    written = 0
+    for chunk in chunks:
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        m = re.match(r"^### \*\*<mark>(.+?)</mark>\*\*", chunk)
+        if not m:
+            # Preamble before first animal — skip
+            continue
+        title = clean_title(m.group(1))
+        fname = f"{section_prefix}_{safe_filename(title)[:60]}.md"
+        (out_dir / fname).write_text(chunk + "\n", encoding="utf-8")
+        written += 1
+    return written
+
+
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     text = RAW_MD.read_text(encoding="utf-8")
@@ -133,7 +153,7 @@ def main():
         elif title == "Animals" and SPLIT_MONSTERS:
             mon_dir = OUT_DIR / "monsters"
             mon_dir.mkdir(exist_ok=True)
-            n = split_by_h2(section_text, "animal", mon_dir)
+            n = split_by_h3_mark(section_text, "animal", mon_dir)
             print(f"  split {title!r} → {n} animal files")
             total_files += n
         else:

@@ -158,9 +158,10 @@ TEST_CASES: list[TestCase] = [
 
     TestCase(
         question="What monsters are immune or resistant to radiant damage?",
-        must_contain=["Colossus", "Couatl", "Deva", "Empyrean", "Giant Eagle", "Giant Elk", "Giant Owl", "Planetar", "Solar", "Sphinx"],
+        must_contain=["Couatl", "Deva", "Giant Eagle", "Giant Elk", "Giant Owl", "Planetar", "Solar"],
         category="monsters",
         difficulty="medium",
+        notes="Colossus and Empyrean are not in SRD 5.2.1. Solar is immune (confirmed in SRD). Sphinxes have no radiant resistance in SRD 5.2.1.",
     ),
 
 
