@@ -10,17 +10,29 @@ import uuid
 from pathlib import Path
 
 import anthropic
-from fastapi import FastAPI, Cookie, Response
+from fastapi import FastAPI, Cookie, Request, Response
 from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 from src.rag.vectorstore import VectorStore
 from src.engine.query_engine import QueryEngine
 
 CHROMA_DIR = os.environ.get("CHROMA_DIR", "data/chroma_52")
 
+limiter = Limiter(key_func=get_remote_address)
 app = FastAPI(title="D&D 5e Rules Engine")
+app.state.limiter = limiter
+app.add_exception_handler(
+    RateLimitExceeded,
+    lambda req, exc: JSONResponse(
+        status_code=429,
+        content={"answer": "You've sent a lot of questions! Please wait a while before asking more.", "cost_usd": 0.0},
+    ),
+)
 
 # One VectorStore shared across all sessions
 _store = VectorStore(persist_dir=CHROMA_DIR)
@@ -45,7 +57,9 @@ class QueryResponse(BaseModel):
 
 
 @app.post("/query", response_model=QueryResponse)
+@limiter.limit("20/hour")
 def query(
+    request: Request,
     req: QueryRequest,
     response: Response,
     session_id: str | None = Cookie(default=None),
