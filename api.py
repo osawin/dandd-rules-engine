@@ -90,6 +90,7 @@ _CHAT_HTML = """<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>D&D 5e Rules Engine</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -192,6 +193,20 @@ _CHAT_HTML = """<!DOCTYPE html>
   #send-btn:focus-visible { outline: 2px solid #e8dcc8; outline-offset: 2px; }
   .thinking { color: #a09070; font-style: italic; font-size: 0.9rem; padding: 0.4rem 0; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .bubble p { margin: 0 0 0.6em; }
+  .bubble p:last-child { margin-bottom: 0; }
+  .bubble ul, .bubble ol { margin: 0.3em 0 0.6em 1.4em; }
+  .bubble li { margin-bottom: 0.2em; }
+  .bubble strong { color: #e8dcc8; font-weight: bold; }
+  .bubble em { font-style: italic; }
+  .bubble code { font-family: monospace; background: #2e2515; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.9em; }
+  .bubble pre { background: #2e2515; padding: 0.6em 0.8em; border-radius: 6px; overflow-x: auto; margin: 0.4em 0; }
+  .bubble pre code { background: none; padding: 0; }
+  .bubble hr { border: none; border-top: 1px solid #3a3020; margin: 0.6em 0; }
+  .bubble h1, .bubble h2, .bubble h3 { color: #c9a84c; margin: 0.6em 0 0.3em; font-size: 1em; font-weight: bold; }
+  .bubble table { border-collapse: collapse; margin: 0.4em 0; font-size: 0.9em; }
+  .bubble th, .bubble td { border: 1px solid #3a3020; padding: 0.3em 0.6em; }
+  .bubble th { background: #2e2515; color: #c9a84c; }
 </style>
 </head>
 <body>
@@ -224,12 +239,18 @@ function autoResize(el) {
   el.style.height = Math.min(el.scrollHeight, 160) + 'px';
 }
 
+marked.setOptions({ breaks: true, gfm: true });
+
 function addMessage(role, text, meta) {
   const div = document.createElement('div');
   div.className = 'msg ' + role;
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
-  bubble.textContent = text;
+  if (role === 'assistant') {
+    bubble.innerHTML = marked.parse(text);
+  } else {
+    bubble.textContent = text;
+  }
   div.appendChild(bubble);
   if (meta) {
     const m = document.createElement('div');
@@ -250,11 +271,18 @@ async function sendQuery() {
   sendBtn.disabled = true;
 
   addMessage('user', q);
+
   const thinking = document.createElement('div');
   thinking.className = 'thinking';
-  thinking.textContent = 'Consulting the SRD…';
+  thinking.textContent = 'Consulting the SRD… (0s)';
   chat.appendChild(thinking);
   chat.scrollTop = chat.scrollHeight;
+
+  const start = Date.now();
+  const timer = setInterval(() => {
+    const s = Math.floor((Date.now() - start) / 1000);
+    thinking.textContent = `Consulting the SRD… (${s}s)`;
+  }, 1000);
 
   try {
     const res = await fetch('/query', {
@@ -264,10 +292,13 @@ async function sendQuery() {
       credentials: 'include',
     });
     const data = await res.json();
+    clearInterval(timer);
     thinking.remove();
-    const cost = data.cost_usd ? `$${data.cost_usd.toFixed(4)}` : '';
+    const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+    const cost = data.cost_usd ? `$${data.cost_usd.toFixed(4)} · ${elapsed}s` : `${elapsed}s`;
     addMessage('assistant', data.answer, cost);
   } catch (err) {
+    clearInterval(timer);
     thinking.remove();
     addMessage('assistant', 'Error: ' + err.message);
   }
