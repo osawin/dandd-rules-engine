@@ -309,8 +309,7 @@ async function sendQuery() {
     clearInterval(timer);
     thinking.remove();
     const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-    const cost = data.cost_usd ? `$${data.cost_usd.toFixed(4)} · ${elapsed}s` : `${elapsed}s`;
-    addMessage('assistant', data.answer, cost);
+    addMessage('assistant', data.answer, `${elapsed}s`);
   } catch (err) {
     clearInterval(timer);
     thinking.remove();
