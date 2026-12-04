@@ -49,6 +49,7 @@ TEST_CASES: list[TestCase] = [
         must_contain=["concentration", "1 minute"],
         category="spell_lookup",
         difficulty="easy",
+        notes="SRD 5.2.1: Haste lasts 1 minute, requires Concentration, and causes lethargy (Incapacitated, Speed 0) until end of next turn when it ends. The Potion of Speed grants the Haste effect for 1 minute without Concentration and WITHOUT the lethargy — this is correct per SRD 5.2.1 and should not be penalised.",
     ),
     TestCase(
         question="What school of magic is Counterspell?",
@@ -161,7 +162,7 @@ TEST_CASES: list[TestCase] = [
         must_contain=["Couatl", "Deva", "Giant Eagle", "Giant Elk", "Giant Owl", "Planetar", "Solar"],
         category="monsters",
         difficulty="medium",
-        notes="Colossus and Empyrean are not in SRD 5.2.1. Solar is immune (confirmed in SRD). Sphinxes have no radiant resistance in SRD 5.2.1.",
+        notes="SRD 5.2.1 facts: Couatl and Solar are IMMUNE to radiant. Giant Eagle, Giant Elk, Giant Owl, Deva, and Planetar are RESISTANT to radiant. These are confirmed in the SRD stat blocks. Sphinxes have no radiant resistance in SRD 5.2.1. Colossus and Empyrean are not in SRD 5.2.1.",
     ),
 
 
