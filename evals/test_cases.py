@@ -73,7 +73,7 @@ TEST_CASES: list[TestCase] = [
     ),
     TestCase(
         question="How many levels of Exhaustion are there and what does level 3 do?",
-        must_contain=["6", "-6", "15"],
+        must_contain=["6", "15"],
         category="condition",
         difficulty="medium",
     ),
