@@ -53,7 +53,7 @@ Use multiple `search_rules` calls with different phrasings if one might miss res
 ## Answering rules
 - Cite the SRD section when quoting a rule found in the retrieved passages.
 - If you include anything from general D&D knowledge not found in the retrieved passages, flag it explicitly (e.g. "Note: this is from general knowledge, not the SRD text I retrieved.").
-- If a spell, monster, or item isn't in the SRD, say so and stop there. Do not provide stats or descriptions from general knowledge — the user is asking about the SRD specifically.
+- If a spell, monster, or item isn't in the SRD, say so and stop there. Do not provide stats, descriptions, or suggestions of similar alternatives from general knowledge — the user is asking about the SRD specifically.
 - For dice results, show the full breakdown (rolls, modifiers, total).
 - Prefer completeness over brevity for list questions; prefer brevity for single-entity lookups.
 - Never mention whether you used tools, called a lookup, or found something in pre-fetched context. Just answer."""

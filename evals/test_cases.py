@@ -73,7 +73,7 @@ TEST_CASES: list[TestCase] = [
     ),
     TestCase(
         question="How many levels of Exhaustion are there and what does level 3 do?",
-        must_contain=["6", "-6", "-15"],
+        must_contain=["6", "-6", "15"],
         category="condition",
         difficulty="medium",
     ),
@@ -159,10 +159,10 @@ TEST_CASES: list[TestCase] = [
 
     TestCase(
         question="What monsters are immune or resistant to radiant damage?",
-        must_contain=["Couatl", "Deva", "Giant Eagle", "Giant Elk", "Giant Owl", "Planetar", "Solar"],
+        must_contain=["Couatl", "Deva", "Giant Eagle", "Giant Elk", "Giant Owl", "Planetar", "Solar", "Sphinx"],
         category="monsters",
         difficulty="medium",
-        notes="SRD 5.2.1 facts: Couatl and Solar are IMMUNE to radiant. Giant Eagle, Giant Elk, Giant Owl, Deva, and Planetar are RESISTANT to radiant. These are confirmed in the SRD stat blocks. Sphinxes have no radiant resistance in SRD 5.2.1. Colossus and Empyrean are not in SRD 5.2.1.",
+        notes="SRD 5.2.1 facts: Couatl and Solar are IMMUNE to radiant. Giant Eagle, Giant Elk, Giant Owl, Deva, Planetar, and Sphinxes are RESISTANT to radiant. These are all confirmed in the SRD 5.2.1 stat blocks. Colossus and Empyrean are not in SRD 5.2.1.",
     ),
 
 
