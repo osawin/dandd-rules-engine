@@ -288,7 +288,7 @@ async function sendQuery() {
 
   const thinking = document.createElement('div');
   thinking.className = 'thinking';
-  thinking.textContent = 'Consulting the SRD… (0s)';
+  thinking.textContent = 'Consulting the SRD…';
   chat.appendChild(thinking);
   chat.scrollTop = chat.scrollHeight;
 
