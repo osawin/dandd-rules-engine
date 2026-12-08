@@ -169,6 +169,19 @@ _CHAT_HTML = """<!DOCTYPE html>
   .user .bubble { background: #2e2515; border: 1px solid #4a3a20; color: #e8dcc8; }
   .assistant .bubble { background: #22190e; border: 1px solid #3a3020; color: #e8dcc8; }
   .meta { font-size: 0.7rem; color: #a09070; padding: 0 0.2rem; }
+  .copy-btn {
+    font-size: 0.7rem;
+    color: #a09070;
+    background: none;
+    border: 1px solid #3a3020;
+    border-radius: 4px;
+    padding: 0.15rem 0.5rem;
+    cursor: pointer;
+    margin-top: 0.15rem;
+    align-self: flex-start;
+  }
+  .copy-btn:hover { color: #c9a84c; border-color: #c9a84c; }
+  .copy-btn:focus-visible { outline: 2px solid #c9a84c; outline-offset: 2px; }
   #input-row {
     width: 100%;
     max-width: 760px;
@@ -271,6 +284,19 @@ function addMessage(role, text, meta) {
     m.className = 'meta';
     m.textContent = meta;
     div.appendChild(m);
+  }
+  if (role === 'assistant') {
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'copy-btn';
+    copyBtn.textContent = 'Copy';
+    copyBtn.setAttribute('aria-label', 'Copy answer to clipboard');
+    copyBtn.onclick = () => {
+      navigator.clipboard.writeText(text).then(() => {
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+      });
+    };
+    div.appendChild(copyBtn);
   }
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
