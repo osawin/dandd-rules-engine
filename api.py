@@ -291,7 +291,7 @@ function addMessage(role, text, meta) {
     copyBtn.textContent = 'Copy';
     copyBtn.setAttribute('aria-label', 'Copy answer to clipboard');
     copyBtn.onclick = () => {
-      navigator.clipboard.writeText(text).then(() => {
+      navigator.clipboard.writeText(bubble.innerText).then(() => {
         copyBtn.textContent = 'Copied';
         setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
       });
