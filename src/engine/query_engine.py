@@ -182,6 +182,8 @@ class QueryEngine:
             for block in response.content
             if hasattr(block, "text")
         )
+        if not answer.strip():
+            answer = "I wasn't able to generate a response. Please try rephrasing your question."
 
         # Persist this exchange as plain text so follow-up questions have context
         self._history.append({"role": "user", "content": question})

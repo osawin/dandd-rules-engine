@@ -335,7 +335,7 @@ async function sendQuery() {
     clearInterval(timer);
     thinking.remove();
     const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-    addMessage('assistant', data.answer, `${elapsed}s`);
+    addMessage('assistant', data.answer || 'No response received. Please try again.', `${elapsed}s`);
   } catch (err) {
     clearInterval(timer);
     thinking.remove();
