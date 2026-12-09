@@ -82,6 +82,11 @@ def query(
                 status_code=503,
                 content={"answer": "The service is temporarily unavailable. Please try again in a moment.", "cost_usd": 0.0},
             )
+        if e.status_code in (400, 402):  # billing / credits exhausted
+            return JSONResponse(
+                status_code=503,
+                content={"answer": "The service is temporarily unavailable (billing issue). Please try again later.", "cost_usd": 0.0},
+            )
         raise
     return QueryResponse(answer=result.answer, cost_usd=result.total_cost_usd)
 
