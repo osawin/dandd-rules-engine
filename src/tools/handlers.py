@@ -132,10 +132,11 @@ def calc_damage(
 
     if to_hit_bonus is not None and target_ac is not None:
         # number of d20 faces that hit (before crit range)
+        # nat 1 is always a miss; nat >= crit_range is always a crit
         min_roll_to_hit = target_ac - to_hit_bonus
-        # always hit on crit_range, always miss on 1
-        normal_hit_faces = max(0, min(crit_range - 1, 21 - max(2, min_roll_to_hit)))
-        crit_faces = max(0, 21 - crit_range)  # faces >= crit_range (usually just 1 for nat 20)
+        effective_min = max(2, min_roll_to_hit)  # nat 1 is always a miss
+        crit_faces = max(0, 21 - crit_range)     # faces [crit_range..20], usually 1
+        normal_hit_faces = max(0, crit_range - effective_min)  # faces [effective_min..crit_range-1]
 
         if advantage == "advantage":
             p_normal_miss = (normal_hit_faces / 20) ** 2  # both miss

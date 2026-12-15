@@ -167,6 +167,36 @@ TEST_CASES: list[TestCase] = [
     ),
 
 
+    # ── Damage calculations ─────────────────────────────────────────────────
+    TestCase(
+        question="What is the average damage of a Fireball spell?",
+        must_contain=["28", "8d6"],
+        category="damage_calc",
+        difficulty="easy",
+        notes="8d6 average = 28.0",
+    ),
+    TestCase(
+        question="What is the average damage of a Magic Missile (single missile)?",
+        must_contain=["3.5", "1d4"],
+        category="damage_calc",
+        difficulty="easy",
+        notes="1d4+1 average = 3.5",
+    ),
+    TestCase(
+        question="What is the expected damage per attack for a longsword with +5 to hit against AC 15, with a +3 damage modifier?",
+        must_contain=["55", "7.5"],
+        category="damage_calc",
+        difficulty="medium",
+        notes="Hit chance = 55% (need 10+ on d20). Avg on hit = 1d8+3 = 7.5. Expected ≈ 4.35",
+    ),
+    TestCase(
+        question="What is the average damage of a Greatsword with a +4 Strength modifier?",
+        must_contain=["11", "2d6"],
+        category="damage_calc",
+        difficulty="easy",
+        notes="2d6+4 average = 7.0+4 = 11.0",
+    ),
+
     # ── Hallucination guards ────────────────────────────────────────────────
     TestCase(
         question="What does the spell Eldritch Blast do?",
