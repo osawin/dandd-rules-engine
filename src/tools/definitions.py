@@ -100,6 +100,48 @@ TOOLS: list[dict] = [
         "strict": True,
     },
     {
+        "name": "calc_damage",
+        "description": (
+            "Calculate average damage and expected damage per attack for a D&D 5e attack or spell. "
+            "Use this whenever the user asks about average damage, expected damage, DPR, "
+            "or 'how much damage does X do on average'. "
+            "Provide to_hit_bonus and target_ac to include hit probability and expected damage per attack. "
+            "Omit them for a pure damage-on-hit calculation."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "damage_dice": {
+                    "type": "string",
+                    "description": "Dice expression for the damage roll, e.g. '2d6', '1d8+1d6', '8d6'",
+                },
+                "damage_modifier": {
+                    "type": "integer",
+                    "description": "Flat modifier added to damage (e.g. Strength modifier +3)",
+                },
+                "to_hit_bonus": {
+                    "type": "integer",
+                    "description": "Total attack roll bonus (proficiency + ability modifier), e.g. 5",
+                },
+                "target_ac": {
+                    "type": "integer",
+                    "description": "Target's Armor Class",
+                },
+                "crit_range": {
+                    "type": "integer",
+                    "description": "Minimum d20 roll for a critical hit (default 20; Champion Fighter uses 19)",
+                },
+                "advantage": {
+                    "type": "string",
+                    "enum": ["none", "advantage", "disadvantage"],
+                },
+            },
+            "required": ["damage_dice"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+    {
         "name": "lookup_class_feature",
         "description": "Return a specific class feature description for a D&D 5e class and level.",
         "input_schema": {

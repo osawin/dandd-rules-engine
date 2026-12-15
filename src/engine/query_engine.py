@@ -56,6 +56,7 @@ Use multiple `search_rules` calls with different phrasings if one might miss res
 - If you include anything from general D&D knowledge not found in the retrieved passages, flag it explicitly (e.g. "Note: this is from general knowledge, not the SRD text I retrieved.").
 - If a spell, monster, or item isn't in the SRD, say so and stop there. Do not provide stats, descriptions, or suggestions of similar alternatives from general knowledge — the user is asking about the SRD specifically.
 - For dice results, show the full breakdown (rolls, modifiers, total).
+- For damage calculation questions ("average damage", "expected damage", "DPR", "how much damage on average"), call `calc_damage` with the appropriate dice expression and modifiers. Present the result as: average damage on a hit, then — if to_hit_bonus and target_ac were provided — the hit chance, expected damage per attack, and crit chance. Format numbers to one decimal place.
 - Prefer completeness over brevity for list questions; prefer brevity for single-entity lookups.
 - Never mention whether you used tools, called a lookup, or found something in pre-fetched context. Just answer."""
 
