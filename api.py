@@ -54,6 +54,7 @@ class QueryRequest(BaseModel):
 class QueryResponse(BaseModel):
     answer: str
     cost_usd: float
+    sources: list[str] = []
 
 
 @app.post("/query", response_model=QueryResponse)
@@ -88,7 +89,7 @@ def query(
                 content={"answer": "The service is temporarily unavailable (billing issue). Please try again later.", "cost_usd": 0.0},
             )
         raise
-    return QueryResponse(answer=result.answer, cost_usd=result.total_cost_usd)
+    return QueryResponse(answer=result.answer, cost_usd=result.total_cost_usd, sources=result.sources)
 
 
 @app.post("/reset")
@@ -174,6 +175,12 @@ _CHAT_HTML = """<!DOCTYPE html>
   .user .bubble { background: #2e2515; border: 1px solid #4a3a20; color: #e8dcc8; }
   .assistant .bubble { background: #22190e; border: 1px solid #3a3020; color: #e8dcc8; }
   .meta { font-size: 0.7rem; color: #a09070; padding: 0 0.2rem; }
+  .sources { margin-top: 0.3rem; }
+  .sources-toggle { background: none; border: none; color: #a09070; font-size: 0.7rem; cursor: pointer; padding: 0 0.2rem; }
+  .sources-toggle:hover { color: #c9a84c; }
+  .sources-list { margin: 0.2rem 0 0 0.6rem; padding: 0; list-style: none; }
+  .sources-list li { font-size: 0.65rem; color: #806a50; font-family: monospace; line-height: 1.6; }
+  .hidden { display: none; }
   .copy-btn {
     font-size: 0.7rem;
     color: #a09070;
@@ -273,7 +280,7 @@ function autoResize(el) {
 
 marked.setOptions({ breaks: true, gfm: true });
 
-function addMessage(role, text, meta) {
+function addMessage(role, text, meta, sources) {
   const div = document.createElement('div');
   div.className = 'msg ' + role;
   const bubble = document.createElement('div');
@@ -284,6 +291,29 @@ function addMessage(role, text, meta) {
     bubble.textContent = text;
   }
   div.appendChild(bubble);
+  if (sources && sources.length > 0) {
+    const srcDiv = document.createElement('div');
+    srcDiv.className = 'sources';
+    const toggle = document.createElement('button');
+    toggle.className = 'sources-toggle';
+    toggle.textContent = `Sources (${sources.length})`;
+    const list = document.createElement('ul');
+    list.className = 'sources-list hidden';
+    sources.forEach(s => {
+      const li = document.createElement('li');
+      li.textContent = s;
+      list.appendChild(li);
+    });
+    toggle.onclick = () => {
+      list.classList.toggle('hidden');
+      toggle.textContent = list.classList.contains('hidden')
+        ? `Sources (${sources.length})`
+        : `Sources (${sources.length}) ▲`;
+    };
+    srcDiv.appendChild(toggle);
+    srcDiv.appendChild(list);
+    div.appendChild(srcDiv);
+  }
   if (meta) {
     const m = document.createElement('div');
     m.className = 'meta';
@@ -340,7 +370,7 @@ async function sendQuery() {
     clearInterval(timer);
     thinking.remove();
     const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-    addMessage('assistant', data.answer || 'No response received. Please try again.', `${elapsed}s`);
+    addMessage('assistant', data.answer || 'No response received. Please try again.', `${elapsed}s`, data.sources || []);
   } catch (err) {
     clearInterval(timer);
     thinking.remove();

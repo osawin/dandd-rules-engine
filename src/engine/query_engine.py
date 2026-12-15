@@ -10,6 +10,7 @@ Flow per query:
 """
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Iterator
 
@@ -51,7 +52,7 @@ Call `search_rules` first (do not answer from context alone) when the question:
 Use multiple `search_rules` calls with different phrasings if one might miss results (e.g. search both "blinded condition" and "causes blinded" for a question about blinding spells).
 
 ## Answering rules
-- Cite the SRD section when quoting a rule found in the retrieved passages.
+- When stating a specific rule, cite its source inline using the format *(SRD: Section Name)* — use the section heading from the retrieved passage (e.g. "*(SRD: Wizard > Level 1: Spellcasting)*"). Only cite sections you actually retrieved; do not fabricate citations.
 - If you include anything from general D&D knowledge not found in the retrieved passages, flag it explicitly (e.g. "Note: this is from general knowledge, not the SRD text I retrieved.").
 - If a spell, monster, or item isn't in the SRD, say so and stop there. Do not provide stats, descriptions, or suggestions of similar alternatives from general knowledge — the user is asking about the SRD specifically.
 - For dice results, show the full breakdown (rolls, modifiers, total).
@@ -67,6 +68,7 @@ class QueryResult:
     answer: str
     tool_calls: list[dict] = field(default_factory=list)
     retrieved_passages: list[dict] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)  # deduplicated section names
     total_cost_usd: float = 0.0
     usage_breakdown: list[dict] = field(default_factory=list)
 
@@ -165,6 +167,7 @@ class QueryEngine:
                         "tool": block.name,
                         "input": block.input,
                         "result_preview": result_str[:200],
+                        "sections": re.findall(r"^### (.+)$", result_str, re.MULTILINE),
                     })
                     tool_results.append({
                         "type": "tool_result",
@@ -189,11 +192,29 @@ class QueryEngine:
         self._history.append({"role": "user", "content": question})
         self._history.append({"role": "assistant", "content": answer})
 
+        # Collect deduplicated source section names
+        seen: set[str] = set()
+        sources: list[str] = []
+        def _add_source(raw: str) -> None:
+            clean = re.sub(r"\*\*|_|`|<[^>]+>", "", raw).strip(" >")
+            # keep only the last two path segments for readability
+            parts = [p.strip() for p in clean.split(">")]
+            label = " > ".join(parts[-2:]) if len(parts) >= 2 else clean
+            if label and label not in seen:
+                seen.add(label)
+                sources.append(label)
+        for p in passages:
+            _add_source(p["metadata"].get("section", ""))
+        for tc in tool_calls_log:
+            for s in tc.get("sections", []):
+                _add_source(s)
+
         return QueryResult(
             question=question,
             answer=answer,
             tool_calls=tool_calls_log,
             retrieved_passages=passages,
+            sources=sources,
             total_cost_usd=round(total_cost, 5),
             usage_breakdown=usage_log,
         )
