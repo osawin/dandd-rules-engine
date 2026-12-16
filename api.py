@@ -491,6 +491,9 @@ main { width: 100%; max-width: 820px; padding: 1.5rem 1rem 2rem; flex: 1; }
 .pb-btn:disabled { opacity: 0.35; cursor: default; }
 .btn-secondary { background: #2a2010; border: 1px solid #c9a84c; color: #c9a84c; padding: 0.4rem 1rem; border-radius: 4px; cursor: pointer; font-size: 0.9rem; }
 .btn-secondary:hover { background: #3a2c10; }
+.prof-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem 1.5rem; font-size: 0.82rem; margin-bottom: 0.4rem; }
+.prof-label { font-size: 0.7rem; color: #806a50; text-transform: uppercase; letter-spacing: 0.06em; }
+.prof-val { color: #c8b898; }
 .info-panel p { margin: 0.3em 0; }
 .info-panel strong { color: #e8dcc8; }
 .info-panel em { font-style: italic; }
@@ -580,6 +583,112 @@ const FULL_CASTERS  = new Set(["Bard","Cleric","Druid","Sorcerer","Wizard"]);
 const HALF_CASTERS  = new Set(["Paladin","Ranger"]);
 
 const PROF_BONUS = [2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,6,6,6,6];
+
+// SRD 5.2.1 species traits (hardcoded — RAG data for some species has chunking errors)
+const SPECIES_TRAITS = {
+  Dragonborn: {
+    size:"Medium", speed:"30 ft.",
+    traits:[
+      {name:"Draconic Ancestry", desc:"Choose a dragon type; determines your Breath Weapon damage type and Damage Resistance."},
+      {name:"Breath Weapon", desc:"Replace one attack with a 15-ft Cone or 30-ft Line (5 ft wide). Each creature makes a Dex save (DC 8 + CON mod + PB) or takes 1d10 damage (your ancestry type); half on success. Damage increases: 2d10 at level 5, 3d10 at level 11, 4d10 at level 17."},
+      {name:"Damage Resistance", desc:"Resistance to the damage type matching your Draconic Ancestry."},
+      {name:"Darkvision", desc:"60 ft."},
+    ]
+  },
+  Dwarf: {
+    size:"Medium", speed:"30 ft.",
+    traits:[
+      {name:"Darkvision", desc:"120 ft."},
+      {name:"Dwarven Resilience", desc:"Resistance to Poison damage; Advantage on saves to avoid or end the Poisoned condition."},
+      {name:"Dwarven Toughness", desc:"HP maximum +1, and +1 again each time you gain a level."},
+      {name:"Stonecunning", desc:"As a Bonus Action, gain Tremorsense 60 ft. for 10 minutes (PB uses per Long Rest)."},
+    ]
+  },
+  Elf: {
+    size:"Medium", speed:"30 ft.",
+    traits:[
+      {name:"Darkvision", desc:"60 ft."},
+      {name:"Fey Ancestry", desc:"Advantage on saves to avoid or end the Charmed condition."},
+      {name:"Keen Senses", desc:"Proficiency in Perception."},
+      {name:"Trance", desc:"Don't need to sleep; 4-hour trance counts as a Long Rest."},
+      {name:"Elven Lineage", desc:"Choose High Elf (Prestidigitation + Detect Magic/Misty Step/Fireball by level), Wood Elf (Druidcraft + Longstrider/Pass without Trace/Conjure Woodland Beings), or Drow (Dancing Lights + Faerie Fire/Darkness/Conjure Minor Elementals). INT, WIS, or CHA is your spellcasting ability."},
+    ]
+  },
+  Gnome: {
+    size:"Small", speed:"30 ft.",
+    traits:[
+      {name:"Darkvision", desc:"60 ft."},
+      {name:"Gnomish Cunning", desc:"Advantage on INT, WIS, and CHA saving throws."},
+      {name:"Gnomish Lineage", desc:"Choose Forest Gnome (Minor Illusion cantrip + Speak with Animals, Misty Step by level) or Rock Gnome (Mending & Prestidigitation cantrips + grant allies Advantage on INT checks once per Long Rest)."},
+    ]
+  },
+  Goliath: {
+    size:"Medium", speed:"35 ft.",
+    traits:[
+      {name:"Giant Ancestry", desc:"Choose one power (PB uses, regain on Long Rest): Cloud (teleport 30 ft Bonus Action), Fire (2d6 fire retaliation), Frost (reduce speed/no reactions on hit, Con save), Hill (push + prone on hit, Str save), Stone (Reaction to impose Disadvantage on attack roll), Storm (lightning damage + push 30 ft, Str save)."},
+      {name:"Large Form", desc:"Starting at level 5: Bonus Action to become Large for 10 min (once per Long Rest). While Large: Advantage on Strength checks, +10 ft speed, d6 → d8 on Str-based weapon attacks."},
+      {name:"Little Giant", desc:"Proficiency in Athletics; count as one size larger for carrying/pushing/dragging."},
+      {name:"Mountain Born", desc:"Resistance to Cold damage; ignore difficult terrain from ice or snow."},
+    ]
+  },
+  Halfling: {
+    size:"Small", speed:"30 ft.",
+    traits:[
+      {name:"Brave", desc:"Advantage on saves to avoid or end the Frightened condition."},
+      {name:"Halfling Nimbleness", desc:"Move through the space of any creature larger than you."},
+      {name:"Luck", desc:"When you roll a 1 on the d20 of a D20 Test, reroll and use the new roll."},
+      {name:"Naturally Stealthy", desc:"Can Hide when behind a creature that is at least one size larger."},
+    ]
+  },
+  Human: {
+    size:"Medium or Small", speed:"30 ft.",
+    traits:[
+      {name:"Resourceful", desc:"Gain Heroic Inspiration whenever you finish a Long Rest."},
+      {name:"Skillful", desc:"Gain proficiency in one skill of your choice."},
+      {name:"Versatile", desc:"Gain one Origin feat of your choice (Skilled recommended)."},
+    ]
+  },
+  Orc: {
+    size:"Medium", speed:"30 ft.",
+    traits:[
+      {name:"Adrenaline Rush", desc:"Take Dash as a Bonus Action; gain Temporary HP equal to your PB. PB uses per Short or Long Rest."},
+      {name:"Darkvision", desc:"120 ft."},
+      {name:"Relentless Endurance", desc:"When reduced to 0 HP but not killed outright, drop to 1 HP instead (once per Long Rest)."},
+    ]
+  },
+  Tiefling: {
+    size:"Medium or Small", speed:"30 ft.",
+    traits:[
+      {name:"Darkvision", desc:"60 ft."},
+      {name:"Fiendish Legacy", desc:"Choose Abyssal (Poison resistance + Poison Spray/Ray of Sickness/Hold Person/Fly), Chthonic (Necrotic resistance + Chill Touch/False Life/Ray of Enfeeblement/Banishment), or Infernal (Fire resistance + Fire Bolt/Hellish Rebuke/Darkness/Fireball). CHA is your spellcasting ability."},
+      {name:"Otherworldly Presence", desc:"Know the Thaumaturgy cantrip (CHA spellcasting ability)."},
+    ]
+  },
+};
+
+// SRD 5.2.1 class proficiencies
+const CLASS_PROFS = {
+  Barbarian: { armor:["Light","Medium","Shields"], weapons:["Simple","Martial"], tools:[] },
+  Bard:      { armor:["Light"],                   weapons:["Simple"], tools:["3 Musical Instruments (your choice)"] },
+  Cleric:    { armor:["Light","Medium","Shields"], weapons:["Simple"], tools:[] },
+  Druid:     { armor:["Light","Shields"],          weapons:["Simple"], tools:["Herbalism Kit"] },
+  Fighter:   { armor:["Light","Medium","Heavy","Shields"], weapons:["Simple","Martial"], tools:[] },
+  Monk:      { armor:[],                           weapons:["Simple","Martial weapons with Light property"], tools:["Artisan's Tools or Musical Instrument (one choice)"] },
+  Paladin:   { armor:["Light","Medium","Heavy","Shields"], weapons:["Simple","Martial"], tools:[] },
+  Ranger:    { armor:["Light","Medium","Shields"], weapons:["Simple","Martial"], tools:[] },
+  Rogue:     { armor:["Light"],                   weapons:["Simple","Martial weapons with Finesse or Light property"], tools:["Thieves' Tools"] },
+  Sorcerer:  { armor:[],                           weapons:["Simple"], tools:[] },
+  Warlock:   { armor:["Light"],                   weapons:["Simple"], tools:[] },
+  Wizard:    { armor:[],                           weapons:["Simple"], tools:[] },
+};
+
+// SRD 5.2.1 background data
+const BG_DATA = {
+  Acolyte: { ab:["INT","WIS","CHA"], feat:"Magic Initiate (Cleric)", tools:["Calligrapher's Supplies"] },
+  Criminal: { ab:["DEX","CON","INT"], feat:"Alert",                   tools:["Thieves' Tools"] },
+  Sage:     { ab:["CON","INT","WIS"], feat:"Magic Initiate (Wizard)", tools:["Calligrapher's Supplies"] },
+  Soldier:  { ab:["STR","DEX","CON"], feat:"Savage Attacker",         tools:["Gaming Set (your choice)"] },
+};
 
 function abilityMod(score) { return Math.floor((score - 10) / 2); }
 function modStr(n) { return (n >= 0 ? "+" : "") + n; }
@@ -1164,6 +1273,47 @@ function renderStep6(el) {
       </div>
       ${bgSkills.length ? `<div class="hint" style="margin-top:0.5rem">Background (${ch.background}): ${bgSkills.join(", ")}</div>` : ''}
 
+      ${(() => {
+        const cp = CLASS_PROFS[ch.cls];
+        const bg = BG_DATA[ch.background];
+        const armorList = cp?.armor.length ? cp.armor.join(", ") : "None";
+        const weaponList = cp?.weapons.join(", ") || "None";
+        const tools = [...(cp?.tools||[]), ...(bg?.tools||[])];
+        return `
+      <div class="section-title">Proficiencies</div>
+      <div class="prof-grid">
+        <div><div class="prof-label">Armor</div><div class="prof-val">${armorList}</div></div>
+        <div><div class="prof-label">Weapons</div><div class="prof-val">${weaponList}</div></div>
+        ${tools.length ? `<div><div class="prof-label">Tools</div><div class="prof-val">${tools.join(", ")}</div></div>` : ''}
+        ${ch.skill_profs?.length ? `<div><div class="prof-label">Skills (class)</div><div class="prof-val">${ch.skill_profs.join(", ")}</div></div>` : ''}
+        ${bgSkills.length ? `<div><div class="prof-label">Skills (background)</div><div class="prof-val">${bgSkills.join(", ")}</div></div>` : ''}
+      </div>`;
+      })()}
+
+      ${(() => {
+        const bg = BG_DATA[ch.background];
+        if (!bg) return '';
+        return `
+      <div class="section-title">Background — ${esc(ch.background)}</div>
+      <div class="prof-grid">
+        <div><div class="prof-label">Ability Score Bonus</div><div class="prof-val">+2/+1 or +1/+1/+1 to ${bg.ab.join(", ")}</div></div>
+        <div><div class="prof-label">Feat</div><div class="prof-val">${bg.feat}</div></div>
+      </div>`;
+      })()}
+
+      ${(() => {
+        const sp = SPECIES_TRAITS[ch.species];
+        if (!sp) return ch.species && !ch.species_srd ? `
+      <div class="section-title">Species — ${esc(ch.species)} <span class="placeholder-badge">non-SRD</span></div>
+      <div class="hint">Traits not available — non-SRD species.</div>` : '';
+        return `
+      <div class="section-title">Species — ${esc(ch.species)}</div>
+      <div class="hint" style="margin-bottom:0.6rem">Size: ${sp.size} · Speed: ${sp.speed}${ch.dragon_ancestry ? ' · Ancestry: '+ch.dragon_ancestry+' ('+((DRAGON_ANCESTRY.find(d=>d.name===ch.dragon_ancestry)||{}).damage||'')+')' : ''}</div>
+      <ul class="trait-list">
+        ${sp.traits.map(t => `<li><strong>${esc(t.name)}.</strong> ${esc(t.desc)}</li>`).join("")}
+      </ul>`;
+      })()}
+
       ${ch.equipment ? `
       <div class="section-title">Equipment</div>
       <div style="font-size:0.85rem;color:#c8b898;white-space:pre-wrap">${esc(ch.equipment)}</div>` : ''}
@@ -1269,9 +1419,38 @@ function exportText() {
     ["Performance","CHA"],["Persuasion","CHA"],["Religion","INT"],["Sleight of Hand","DEX"],
     ["Stealth","DEX"],["Survival","WIS"],
   ];
+  const bgSkillsExport = BG_SKILLS[ch.background] || [];
+  const allSkillProfsExport = new Set([...(ch.skill_profs || []), ...bgSkillsExport]);
   skills.forEach(([name, attr]) => {
-    lines.push(`  ${name.padEnd(20)} ${modStr(abilityMod(ab[attr] || 10))}  (add +${pb} if proficient)`);
+    const prof = allSkillProfsExport.has(name);
+    const total = abilityMod(ab[attr] || 10) + (prof ? pb : 0);
+    lines.push(`  ${name.padEnd(20)} ${modStr(total).padStart(3)}${prof ? ' ✦' : ''}`);
   });
+  // Proficiencies
+  const cp = CLASS_PROFS[ch.cls];
+  const bgd = BG_DATA[ch.background];
+  if (cp) {
+    lines.push("");
+    lines.push("── Proficiencies ───────────────────────────────");
+    lines.push(`  Armor:   ${cp.armor.length ? cp.armor.join(", ") : "None"}`);
+    lines.push(`  Weapons: ${cp.weapons.join(", ")}`);
+    const tools = [...(cp.tools||[]), ...(bgd?.tools||[])];
+    if (tools.length) lines.push(`  Tools:   ${tools.join(", ")}`);
+  }
+  // Background
+  if (bgd) {
+    lines.push("");
+    lines.push(`── Background: ${ch.background} ─────────────────────────`);
+    lines.push(`  Ability bonus: +2/+1 or +1/+1/+1 to ${bgd.ab.join(", ")}`);
+    lines.push(`  Feat: ${bgd.feat}`);
+  }
+  // Species traits
+  const sp = SPECIES_TRAITS[ch.species];
+  if (sp) {
+    lines.push("");
+    lines.push(`── Species Traits: ${ch.species} (${sp.size}, ${sp.speed}) ───────`);
+    sp.traits.forEach(t => lines.push(`  ${t.name}: ${t.desc}`));
+  }
   if (ch.equipment) { lines.push(""); lines.push("── Equipment ───────────────────────────────────"); lines.push(ch.equipment); }
   if (ch.notes)     { lines.push(""); lines.push("── Notes ───────────────────────────────────────"); lines.push(ch.notes); }
   lines.push("");
