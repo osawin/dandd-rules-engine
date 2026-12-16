@@ -593,6 +593,7 @@ const SPECIES_TRAITS = {
       {name:"Breath Weapon", desc:"Replace one attack with a 15-ft Cone or 30-ft Line (5 ft wide). Each creature makes a Dex save (DC 8 + CON mod + PB) or takes 1d10 damage (your ancestry type); half on success. Damage increases: 2d10 at level 5, 3d10 at level 11, 4d10 at level 17."},
       {name:"Damage Resistance", desc:"Resistance to the damage type matching your Draconic Ancestry."},
       {name:"Darkvision", desc:"60 ft."},
+      {name:"Draconic Flight", desc:"Starting at level 5: Bonus Action to sprout spectral wings for 10 minutes (once per Long Rest), gaining a Fly Speed equal to your Speed."},
     ]
   },
   Dwarf: {
@@ -625,10 +626,9 @@ const SPECIES_TRAITS = {
   Goliath: {
     size:"Medium", speed:"35 ft.",
     traits:[
-      {name:"Giant Ancestry", desc:"Choose one power (PB uses, regain on Long Rest): Cloud (teleport 30 ft Bonus Action), Fire (2d6 fire retaliation), Frost (reduce speed/no reactions on hit, Con save), Hill (push + prone on hit, Str save), Stone (Reaction to impose Disadvantage on attack roll), Storm (lightning damage + push 30 ft, Str save)."},
-      {name:"Large Form", desc:"Starting at level 5: Bonus Action to become Large for 10 min (once per Long Rest). While Large: Advantage on Strength checks, +10 ft speed, d6 → d8 on Str-based weapon attacks."},
-      {name:"Little Giant", desc:"Proficiency in Athletics; count as one size larger for carrying/pushing/dragging."},
-      {name:"Mountain Born", desc:"Resistance to Cold damage; ignore difficult terrain from ice or snow."},
+      {name:"Giant Ancestry", desc:"Choose one power (PB uses, regain on Long Rest): Cloud's Jaunt (teleport 30 ft as Bonus Action), Fire's Burn (+1d10 Fire on hit), Frost's Chill (+1d6 Cold on hit, reduce speed 10 ft), Hill's Tumble (knock Large or smaller creature Prone on hit), Stone's Endurance (Reaction: roll 1d12 + CON mod, reduce damage by that amount), Storm's Thunder (Reaction: 1d8 Thunder to attacker within 60 ft)."},
+      {name:"Large Form", desc:"Starting at level 5: Bonus Action to become Large for 10 minutes (once per Long Rest). While Large: Advantage on Strength checks, Speed +10 ft."},
+      {name:"Powerful Build", desc:"Advantage on checks to end the Grappled condition. Count as one size larger for carrying capacity."},
     ]
   },
   Halfling: {
