@@ -480,6 +480,17 @@ main { width: 100%; max-width: 820px; padding: 1.5rem 1rem 2rem; flex: 1; }
 .skill-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 1rem; margin-top: 0.4rem; }
 .skill-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: #c8b898; cursor: pointer; padding: 0.1rem 0; }
 .skill-check input { accent-color: #c9a84c; cursor: pointer; }
+.gen-tab { background: #2a2010; border: 1px solid #3a3020; color: #a09070; padding: 0.35rem 0.8rem; border-radius: 4px; cursor: pointer; font-size: 0.8rem; transition: all 0.2s; }
+.gen-tab:hover { border-color: #c9a84c; color: #c9a84c; }
+.gen-tab.active { background: #3a2c10; border-color: #c9a84c; color: #e8c060; }
+.std-pool { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; flex-wrap: wrap; }
+.std-chip { background: #3a2c10; border: 1px solid #c9a84c; color: #e8c060; padding: 0.2rem 0.6rem; border-radius: 4px; font-weight: bold; font-size: 0.9rem; }
+.std-chip.used { background: #22190e; border-color: #3a3020; color: #806a50; text-decoration: line-through; }
+.pb-btn { background: #2a2010; border: 1px solid #3a3020; color: #c9a84c; width: 1.6rem; height: 1.6rem; border-radius: 3px; cursor: pointer; font-size: 1rem; line-height: 1; display: flex; align-items: center; justify-content: center; }
+.pb-btn:hover:not(:disabled) { border-color: #c9a84c; background: #3a2c10; }
+.pb-btn:disabled { opacity: 0.35; cursor: default; }
+.btn-secondary { background: #2a2010; border: 1px solid #c9a84c; color: #c9a84c; padding: 0.4rem 1rem; border-radius: 4px; cursor: pointer; font-size: 0.9rem; }
+.btn-secondary:hover { background: #3a2c10; }
 .info-panel p { margin: 0.3em 0; }
 .info-panel strong { color: #e8dcc8; }
 .info-panel em { font-style: italic; }
@@ -823,27 +834,146 @@ function collectStep2() {
 const ABILITIES = ["STR","DEX","CON","INT","WIS","CHA"];
 const ABILITY_NAMES = { STR:"Strength", DEX:"Dexterity", CON:"Constitution", INT:"Intelligence", WIS:"Wisdom", CHA:"Charisma" };
 
+// Point buy cost table (SRD 5.2.1)
+const PB_COST = {8:0,9:1,10:2,11:3,12:4,13:5,14:7,15:9};
+const PB_BUDGET = 27;
+const STD_ARRAY = [15,14,13,12,10,8];
+
+let _abGenMode = "manual"; // "manual" | "standard" | "pointbuy" | "roll"
+let _stdAssigned = {}; // ability -> value from std array
+let _pbScores = {STR:8,DEX:8,CON:8,INT:8,WIS:8,CHA:8};
+let _rollResults = []; // six rolled values, unassigned
+
 function renderStep3(el) {
   el.innerHTML = `
-    <div class="field"><div class="hint" style="margin-bottom:0.8rem">Enter your ability scores (1–30). Modifiers are calculated automatically.</div>
-    <div class="ability-grid">
-      ${ABILITIES.map(a => `
-        <div class="ability-cell">
-          <label>${a}</label>
-          <input type="number" id="ab_${a}" min="1" max="30" value="${ch.abilities[a]}" oninput="updateMod('${a}')">
-          <div class="mod" id="mod_${a}">${modStr(abilityMod(ch.abilities[a]))}</div>
-        </div>`).join("")}
-    </div></div>
+    <div style="display:flex;gap:0.5rem;margin-bottom:1.2rem;flex-wrap:wrap">
+      ${["manual","standard","pointbuy","roll"].map(m => `
+        <button class="gen-tab${_abGenMode===m?' active':''}" onclick="setGenMode('${m}')">${
+          {manual:"Manual Entry",standard:"Standard Array",pointbuy:"Point Buy",roll:"Roll (4d6 drop lowest)"}[m]
+        }</button>`).join("")}
+    </div>
+    <div id="gen_ui"></div>
     <div class="field" style="margin-top:1rem"><label>Saving Throw Proficiencies</label>
       <div id="saves_display" class="info-panel" style="margin-top:0"></div>
     </div>
   `;
+  renderGenUI();
+  updateSavesDisplay();
+}
+
+function setGenMode(m) {
+  _abGenMode = m;
+  if (m === "standard") { _stdAssigned = {}; ABILITIES.forEach(a => { _stdAssigned[a] = ""; }); }
+  if (m === "pointbuy") { ABILITIES.forEach(a => { _pbScores[a] = ch.abilities[a] >= 8 && ch.abilities[a] <= 15 ? ch.abilities[a] : 8; }); }
+  if (m === "roll") { _rollResults = []; }
+  document.querySelectorAll(".gen-tab").forEach(b => b.classList.toggle("active", b.textContent.includes({manual:"Manual",standard:"Standard",pointbuy:"Point",roll:"Roll"}[m])));
+  renderGenUI();
+}
+
+function renderGenUI() {
+  const ui = document.getElementById("gen_ui");
+  if (!ui) return;
+  if (_abGenMode === "manual") {
+    ui.innerHTML = `<div class="hint" style="margin-bottom:0.8rem">Enter scores directly (1–30).</div>
+      <div class="ability-grid">${ABILITIES.map(a => `
+        <div class="ability-cell"><label>${a}</label>
+          <input type="number" id="ab_${a}" min="1" max="30" value="${ch.abilities[a]}" oninput="updateMod('${a}')">
+          <div class="mod" id="mod_${a}">${modStr(abilityMod(ch.abilities[a]))}</div>
+        </div>`).join("")}</div>`;
+  } else if (_abGenMode === "standard") {
+    const used = new Set(Object.values(_stdAssigned).filter(Boolean));
+    ui.innerHTML = `<div class="hint" style="margin-bottom:0.8rem">Assign each value from the standard array to an ability.</div>
+      <div class="std-pool">${STD_ARRAY.map(v => `<span class="std-chip${used.has(String(v))?' used':''}">${v}</span>`).join("")}</div>
+      <div class="ability-grid">${ABILITIES.map(a => {
+        const taken = new Set(Object.entries(_stdAssigned).filter(([k])=>k!==a).map(([,v])=>v).filter(Boolean));
+        return `<div class="ability-cell"><label>${a}</label>
+          <select id="ab_std_${a}" onchange="onStdAssign('${a}')">
+            <option value="">—</option>
+            ${STD_ARRAY.map(v => `<option value="${v}" ${_stdAssigned[a]==v?"selected":""}${taken.has(String(v))&&_stdAssigned[a]!=v?" disabled":""}>${v}</option>`).join("")}
+          </select>
+          <div class="mod">${_stdAssigned[a] ? modStr(abilityMod(parseInt(_stdAssigned[a]))) : "—"}</div>
+        </div>`;
+      }).join("")}</div>`;
+  } else if (_abGenMode === "pointbuy") {
+    const spent = Object.values(_pbScores).reduce((s,v) => s + (PB_COST[v]||0), 0);
+    const left = PB_BUDGET - spent;
+    ui.innerHTML = `<div class="hint" style="margin-bottom:0.8rem">27 points to spend. Scores 8–15 only. <strong id="pb_left" style="color:${left<0?'#c0392b':left===0?'#c9a84c':'#a8c888'}">${left} points remaining</strong></div>
+      <div class="ability-grid">${ABILITIES.map(a => {
+        const v = _pbScores[a];
+        return `<div class="ability-cell"><label>${a}</label>
+          <div style="display:flex;align-items:center;gap:0.3rem">
+            <button class="pb-btn" onclick="pbAdj('${a}',-1)" ${v<=8?'disabled':''}>−</button>
+            <span style="font-size:1.1rem;font-weight:bold;color:#e8dcc8;min-width:1.5rem;text-align:center">${v}</span>
+            <button class="pb-btn" onclick="pbAdj('${a}',1)" ${v>=15||left<(PB_COST[v+1]||99)-(PB_COST[v]||0)?'disabled':''}>+</button>
+          </div>
+          <div class="mod">${modStr(abilityMod(v))}</div>
+        </div>`;
+      }).join("")}</div>`;
+  } else { // roll
+    ui.innerHTML = `<div class="hint" style="margin-bottom:0.8rem">Roll 4d6 and drop the lowest, six times. Assign results to abilities.</div>
+      <button class="btn-secondary" onclick="doRoll()" style="margin-bottom:1rem">🎲 Roll!</button>
+      ${_rollResults.length ? `
+      <div class="std-pool">${_rollResults.map((v,i) => {
+        const assigned = Object.values(_rollAssigned||{}).includes(i);
+        return `<span class="std-chip${assigned?' used':''}" title="Roll ${i+1}">${v}</span>`;
+      }).join("")}</div>
+      <div class="ability-grid">${ABILITIES.map(a => {
+        const taken = new Set(Object.entries(_rollAssigned||{}).filter(([k])=>k!==a).map(([,v])=>v));
+        return `<div class="ability-cell"><label>${a}</label>
+          <select id="ab_roll_${a}" onchange="onRollAssign('${a}')">
+            <option value="">—</option>
+            ${_rollResults.map((v,i) => `<option value="${i}" ${(_rollAssigned||{})[a]==i?"selected":""}${taken.has(i)&&(_rollAssigned||{})[a]!=i?" disabled":""}>${v}</option>`).join("")}
+          </select>
+          <div class="mod">${(_rollAssigned||{})[a]!==undefined ? modStr(abilityMod(_rollResults[(_rollAssigned||{})[a]])) : "—"}</div>
+        </div>`;
+      }).join("")}</div>` : ''}`;
+  }
+}
+
+let _rollAssigned = {};
+function doRoll() {
+  _rollResults = Array.from({length:6}, () => {
+    const dice = Array.from({length:4}, () => Math.ceil(Math.random()*6));
+    dice.sort((a,b)=>b-a);
+    return dice[0]+dice[1]+dice[2];
+  });
+  _rollAssigned = {};
+  renderGenUI();
+}
+
+function onStdAssign(a) {
+  _stdAssigned[a] = document.getElementById("ab_std_"+a)?.value || "";
+  // Apply to ch so saves update
+  if (_stdAssigned[a]) ch.abilities[a] = parseInt(_stdAssigned[a]);
+  renderGenUI();
+  updateSavesDisplay();
+}
+
+function onRollAssign(a) {
+  if (!_rollAssigned) _rollAssigned = {};
+  const sel = document.getElementById("ab_roll_"+a)?.value;
+  _rollAssigned[a] = sel !== "" ? parseInt(sel) : undefined;
+  if (_rollAssigned[a] !== undefined) ch.abilities[a] = _rollResults[_rollAssigned[a]];
+  renderGenUI();
+  updateSavesDisplay();
+}
+
+function pbAdj(a, delta) {
+  const nv = _pbScores[a] + delta;
+  if (nv < 8 || nv > 15) return;
+  const spent = Object.entries(_pbScores).reduce((s,[k,v]) => s + (k===a ? 0 : (PB_COST[v]||0)), 0);
+  if ((PB_COST[nv]||0) + spent > PB_BUDGET) return;
+  _pbScores[a] = nv;
+  ch.abilities[a] = nv;
+  renderGenUI();
   updateSavesDisplay();
 }
 
 function updateMod(a) {
   const val = parseInt(document.getElementById("ab_" + a)?.value) || 10;
+  ch.abilities[a] = val;
   document.getElementById("mod_" + a).textContent = modStr(abilityMod(val));
+  updateSavesDisplay();
 }
 
 function updateSavesDisplay() {
@@ -862,10 +992,20 @@ function updateSavesDisplay() {
 }
 
 function collectStep3() {
-  ABILITIES.forEach(a => {
-    const v = parseInt(document.getElementById("ab_" + a)?.value);
-    if (!isNaN(v)) ch.abilities[a] = Math.min(30, Math.max(1, v));
-  });
+  if (_abGenMode === "manual") {
+    ABILITIES.forEach(a => {
+      const v = parseInt(document.getElementById("ab_" + a)?.value);
+      if (!isNaN(v)) ch.abilities[a] = Math.min(30, Math.max(1, v));
+    });
+  } else if (_abGenMode === "standard") {
+    ABILITIES.forEach(a => { if (_stdAssigned[a]) ch.abilities[a] = parseInt(_stdAssigned[a]); });
+  } else if (_abGenMode === "pointbuy") {
+    ABILITIES.forEach(a => { ch.abilities[a] = _pbScores[a]; });
+  } else if (_abGenMode === "roll") {
+    if (_rollAssigned) ABILITIES.forEach(a => {
+      if (_rollAssigned[a] !== undefined) ch.abilities[a] = _rollResults[_rollAssigned[a]];
+    });
+  }
 }
 
 // ── Step 4: Background ────────────────────────────────────────────────────────
