@@ -437,10 +437,16 @@ header a:hover { color: #c9a84c; }
 main { width: 100%; max-width: 820px; padding: 1.5rem 1rem 2rem; flex: 1; }
 
 /* Progress bar */
-.progress { display: flex; gap: 0.3rem; margin-bottom: 1.8rem; }
-.step-dot { flex: 1; height: 4px; border-radius: 2px; background: #3a3020; transition: background 0.3s; }
-.step-dot.done { background: #c9a84c; }
-.step-dot.active { background: #e8c060; }
+.progress { display: flex; gap: 0.25rem; margin-bottom: 0.5rem; }
+.step-dot { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; cursor: pointer; padding-bottom: 0.3rem; }
+.step-dot-bar { width: 100%; height: 4px; border-radius: 2px; background: #3a3020; transition: background 0.2s; }
+.step-dot.done .step-dot-bar { background: #c9a84c; }
+.step-dot.active .step-dot-bar { background: #e8c060; }
+.step-dot:hover .step-dot-bar { background: #b08030; }
+.step-dot-label { font-size: 0.6rem; color: #806a50; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; transition: color 0.2s; }
+.step-dot.active .step-dot-label { color: #e8c060; }
+.step-dot.done .step-dot-label { color: #a09070; }
+.step-dot:hover .step-dot-label { color: #c9a84c; }
 
 /* Step titles */
 .step-label { font-size: 0.75rem; color: #a09070; margin-bottom: 1.2rem; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -601,12 +607,13 @@ function clearCharacter() {
 // ── Navigation ───────────────────────────────────────────────────────────────
 function nextStep() { collectStep(current); if (current < STEPS.length - 1) { current++; render(); } }
 function prevStep() { collectStep(current); if (current > 0) { current--; render(); } }
+function jumpTo(i) { collectStep(current); current = i; render(); }
 
 // ── Render ───────────────────────────────────────────────────────────────────
 function render() {
   saveCharacter();
   const prog = document.getElementById("progress");
-  prog.innerHTML = STEPS.map((_, i) => `<div class="step-dot ${i < current ? 'done' : i === current ? 'active' : ''}"></div>`).join("");
+  prog.innerHTML = STEPS.map((s, i) => `<div class="step-dot ${i < current ? 'done' : i === current ? 'active' : ''}" onclick="jumpTo(${i})" title="${s}"><div class="step-dot-bar"></div><div class="step-dot-label">${s}</div></div>`).join("");
   document.getElementById("stepLabel").textContent = `Step ${current + 1} of ${STEPS.length} — ${STEPS[current]}`;
   document.getElementById("btnBack").style.visibility = current === 0 ? "hidden" : "visible";
   document.getElementById("btnNext").textContent = current === STEPS.length - 1 ? "Export Text" : current === STEPS.length - 2 ? "Build Sheet" : "Next";
