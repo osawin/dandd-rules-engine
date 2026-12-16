@@ -118,7 +118,7 @@ def builder_lookup(request: Request, req: LookupRequest):
     hits = _store.query(req.query, n_results=n, category_filter=None if req.category == "any" else req.category)
     term = req.filter_term.lower()
     if term:
-        matched = [h for h in hits if term in h["metadata"].get("section", "").lower() or term in h["text"][:200].lower()]
+        matched = [h for h in hits if term in h["metadata"].get("section", "").lower()]
         hits = matched[:2] if matched else hits[:2]
     else:
         hits = hits[:3]
