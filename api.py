@@ -107,13 +107,21 @@ def index():
 class LookupRequest(BaseModel):
     query: str
     category: str = "any"
+    filter_term: str = ""  # prefer passages whose section contains this term
 
 
 @app.post("/builder/lookup")
 @limiter.limit("60/hour")
 def builder_lookup(request: Request, req: LookupRequest):
     """Lightweight RAG lookup for the character builder — no LLM, just passages."""
-    hits = _store.query(req.query, n_results=3, category_filter=None if req.category == "any" else req.category)
+    n = 8 if req.filter_term else 3
+    hits = _store.query(req.query, n_results=n, category_filter=None if req.category == "any" else req.category)
+    term = req.filter_term.lower()
+    if term:
+        matched = [h for h in hits if term in h["metadata"].get("section", "").lower() or term in h["text"][:200].lower()]
+        hits = matched[:2] if matched else hits[:2]
+    else:
+        hits = hits[:3]
     passages = [
         {"section": h["metadata"].get("section", "SRD"), "text": h["text"][:600]}
         for h in hits
@@ -649,13 +657,13 @@ function renderStep1(el) {
     </div>
     <div id="species_info" class="info-panel" style="display:none"></div>
   `;
-  if (isSrd && ch.species) fetchAndShowInfo(`${ch.species} species traits`, "species_info", "any");
+  if (isSrd && ch.species) fetchAndShowInfo(`${ch.species} species traits`, "species_info", "any", ch.species);
 }
 
 function onSpeciesChange() {
   const val = document.getElementById("f_species").value;
   document.getElementById("species_custom").style.display = val === "__custom__" ? "block" : "none";
-  if (val && val !== "__custom__") fetchAndShowInfo(`${val} species traits`, "species_info", "any");
+  if (val && val !== "__custom__") fetchAndShowInfo(`${val} species traits`, "species_info", "any", val);
   else document.getElementById("species_info").style.display = "none";
 }
 
@@ -694,13 +702,13 @@ function renderStep2(el) {
     </div>
     <div id="cls_info" class="info-panel" style="display:none"></div>
   `;
-  if (isSrd && ch.cls) fetchAndShowInfo(`${ch.cls} class features hit die saving throws`, "cls_info", "any");
+  if (isSrd && ch.cls) fetchAndShowInfo(`${ch.cls} class features hit die saving throws`, "cls_info", "any", ch.cls);
 }
 
 function onClassChange() {
   const val = document.getElementById("f_cls").value;
   document.getElementById("cls_custom").style.display = val === "__custom__" ? "block" : "none";
-  if (val && val !== "__custom__") fetchAndShowInfo(`${val} class features hit die saving throws`, "cls_info", "any");
+  if (val && val !== "__custom__") fetchAndShowInfo(`${val} class features hit die saving throws`, "cls_info", "any", val);
   else document.getElementById("cls_info").style.display = "none";
 }
 
@@ -786,13 +794,13 @@ function renderStep4(el) {
     </div>
     <div id="bg_info" class="info-panel" style="display:none"></div>
   `;
-  if (isSrd && ch.background) fetchAndShowInfo(`${ch.background} background skills equipment`, "bg_info", "any");
+  if (isSrd && ch.background) fetchAndShowInfo(`${ch.background} background skills equipment`, "bg_info", "any", ch.background);
 }
 
 function onBgChange() {
   const val = document.getElementById("f_bg").value;
   document.getElementById("bg_custom").style.display = val === "__custom__" ? "block" : "none";
-  if (val && val !== "__custom__") fetchAndShowInfo(`${val} background skills equipment`, "bg_info", "any");
+  if (val && val !== "__custom__") fetchAndShowInfo(`${val} background skills equipment`, "bg_info", "any", val);
   else document.getElementById("bg_info").style.display = "none";
 }
 
@@ -939,7 +947,7 @@ function collectStep(n) {
 }
 
 // ── RAG lookup helper ─────────────────────────────────────────────────────────
-async function fetchAndShowInfo(query, panelId, category) {
+async function fetchAndShowInfo(query, panelId, category, filterTerm) {
   const panel = document.getElementById(panelId);
   if (!panel) return;
   panel.className = "info-panel loading";
@@ -949,7 +957,7 @@ async function fetchAndShowInfo(query, panelId, category) {
     const res = await fetch("/builder/lookup", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ query, category }),
+      body: JSON.stringify({ query, category, filter_term: filterTerm || "" }),
     });
     const data = await res.json();
     if (!data.passages?.length) { panel.textContent = "No SRD entry found."; return; }
