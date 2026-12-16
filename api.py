@@ -639,6 +639,17 @@ function clearCharacter() {
 }
 
 // ── Navigation ───────────────────────────────────────────────────────────────
+function stepFilled(i) {
+  switch(i) {
+    case 0: return !!ch.name;
+    case 1: return !!ch.species;
+    case 2: return !!ch.cls;
+    case 3: return Object.values(ch.abilities).some(v => v !== 10);
+    case 4: return !!ch.background;
+    case 5: return !!(ch.equipment || ch.notes);
+    default: return false;
+  }
+}
 function nextStep() { collectStep(current); if (current < STEPS.length - 1) { current++; render(); } }
 function prevStep() { collectStep(current); if (current > 0) { current--; render(); } }
 function jumpTo(i) { collectStep(current); current = i; render(); }
@@ -647,7 +658,10 @@ function jumpTo(i) { collectStep(current); current = i; render(); }
 function render() {
   saveCharacter();
   const prog = document.getElementById("progress");
-  prog.innerHTML = STEPS.map((s, i) => `<div class="step-dot ${i < current ? 'done' : i === current ? 'active' : ''}" onclick="jumpTo(${i})" title="${s}"><div class="step-dot-bar"></div><div class="step-dot-label">${s}</div></div>`).join("");
+  prog.innerHTML = STEPS.map((s, i) => {
+    const cls = i === current ? 'active' : stepFilled(i) ? 'done' : '';
+    return `<div class="step-dot ${cls}" onclick="jumpTo(${i})" title="${s}"><div class="step-dot-bar"></div><div class="step-dot-label">${s}</div></div>`;
+  }).join("");
   document.getElementById("stepLabel").textContent = `Step ${current + 1} of ${STEPS.length} — ${STEPS[current]}`;
   document.getElementById("btnBack").style.visibility = current === 0 ? "hidden" : "visible";
   document.getElementById("btnNext").textContent = current === STEPS.length - 1 ? "Export Text" : current === STEPS.length - 2 ? "Build Sheet" : "Next";
