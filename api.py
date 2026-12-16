@@ -698,6 +698,29 @@ const STEPS = ["Name & Basics","Species","Class","Ability Scores","Background","
 let current = 0;
 let ch = loadCharacter();
 
+const ELF_LINEAGES = [
+  {name:"Drow",     l1:"Darkvision 120 ft + Dancing Lights cantrip", l3:"Faerie Fire",  l5:"Darkness"},
+  {name:"High Elf", l1:"Prestidigitation cantrip (swap on Long Rest)", l3:"Detect Magic", l5:"Misty Step"},
+  {name:"Wood Elf", l1:"Speed 35 ft + Druidcraft cantrip",           l3:"Longstrider",  l5:"Pass without Trace"},
+];
+const GOLIATH_ANCESTRIES = [
+  {name:"Cloud's Jaunt (Cloud Giant)", desc:"Teleport 30 ft as Bonus Action."},
+  {name:"Fire's Burn (Fire Giant)",    desc:"+1d10 Fire damage on a hit."},
+  {name:"Frost's Chill (Frost Giant)", desc:"+1d6 Cold on a hit and reduce target speed by 10 ft."},
+  {name:"Hill's Tumble (Hill Giant)",  desc:"Knock Large or smaller target Prone on a hit."},
+  {name:"Stone's Endurance (Stone Giant)", desc:"Reaction: roll 1d12 + CON mod and reduce incoming damage by that amount."},
+  {name:"Storm's Thunder (Storm Giant)", desc:"Reaction: deal 1d8 Thunder to an attacker within 60 ft."},
+];
+const GNOME_LINEAGES = [
+  {name:"Forest Gnome", desc:"Minor Illusion cantrip + Speak with Animals (PB uses/Long Rest)."},
+  {name:"Rock Gnome",   desc:"Mending & Prestidigitation cantrips + create Tiny clockwork devices."},
+];
+const TIEFLING_LEGACIES = [
+  {name:"Abyssal", resist:"Poison", l1:"Poison Spray cantrip", l3:"Ray of Sickness", l5:"Hold Person"},
+  {name:"Chthonic", resist:"Necrotic", l1:"Chill Touch cantrip", l3:"False Life", l5:"Ray of Enfeeblement"},
+  {name:"Infernal", resist:"Fire",    l1:"Fire Bolt cantrip",   l3:"Hellish Rebuke", l5:"Darkness"},
+];
+
 const DRAGON_ANCESTRY = [
   {name:"Black",   damage:"Acid"},    {name:"Blue",    damage:"Lightning"},
   {name:"Brass",   damage:"Fire"},    {name:"Bronze",  damage:"Lightning"},
@@ -731,7 +754,8 @@ const BG_SKILLS = {
 function defaultCharacter() {
   return {
     name: "", pronouns: "", alignment: "",
-    species: "", species_srd: true, species_notes: "", dragon_ancestry: "",
+    species: "", species_srd: true, species_notes: "",
+    dragon_ancestry: "", elf_lineage: "", goliath_ancestry: "", gnome_lineage: "", tiefling_legacy: "",
     cls: "", cls_srd: true, level: 1, subclass: "", subclass_srd: false,
     skill_profs: [],
     background: "", background_srd: true,
@@ -837,6 +861,38 @@ function renderStep1(el) {
         ${DRAGON_ANCESTRY.map(d=>`<option value="${d.name}" ${ch.dragon_ancestry===d.name?"selected":""}>${d.name} (${d.damage})</option>`).join("")}
       </select>
     </div>
+    <div id="elf_lineage_field" class="field" style="display:${ch.species==='Elf'?'block':'none'}">
+      <label>Elven Lineage</label>
+      <select id="f_elf_lineage" onchange="updateElfLineageHint()">
+        <option value="">— choose lineage —</option>
+        ${ELF_LINEAGES.map(l=>`<option value="${l.name}" ${ch.elf_lineage===l.name?"selected":""}>${l.name}</option>`).join("")}
+      </select>
+      <div id="elf_lineage_hint" class="hint" style="margin-top:0.3rem">${(()=>{const l=ELF_LINEAGES.find(x=>x.name===ch.elf_lineage);return l?`Lv1: ${l.l1} · Lv3: ${l.l3} · Lv5: ${l.l5}`:''})()}</div>
+    </div>
+    <div id="goliath_ancestry_field" class="field" style="display:${ch.species==='Goliath'?'block':'none'}">
+      <label>Giant Ancestry</label>
+      <select id="f_goliath_ancestry" onchange="updateGoliathHint()">
+        <option value="">— choose ancestry —</option>
+        ${GOLIATH_ANCESTRIES.map(a=>`<option value="${a.name}" ${ch.goliath_ancestry===a.name?"selected":""}>${a.name}</option>`).join("")}
+      </select>
+      <div id="goliath_hint" class="hint" style="margin-top:0.3rem">${(GOLIATH_ANCESTRIES.find(a=>a.name===ch.goliath_ancestry)||{desc:''}).desc}</div>
+    </div>
+    <div id="gnome_lineage_field" class="field" style="display:${ch.species==='Gnome'?'block':'none'}">
+      <label>Gnomish Lineage</label>
+      <select id="f_gnome_lineage" onchange="updateGnomeHint()">
+        <option value="">— choose lineage —</option>
+        ${GNOME_LINEAGES.map(l=>`<option value="${l.name}" ${ch.gnome_lineage===l.name?"selected":""}>${l.name}</option>`).join("")}
+      </select>
+      <div id="gnome_hint" class="hint" style="margin-top:0.3rem">${(GNOME_LINEAGES.find(l=>l.name===ch.gnome_lineage)||{desc:''}).desc}</div>
+    </div>
+    <div id="tiefling_legacy_field" class="field" style="display:${ch.species==='Tiefling'?'block':'none'}">
+      <label>Fiendish Legacy</label>
+      <select id="f_tiefling_legacy" onchange="updateTieflingHint()">
+        <option value="">— choose legacy —</option>
+        ${TIEFLING_LEGACIES.map(l=>`<option value="${l.name}" ${ch.tiefling_legacy===l.name?"selected":""}>${l.name} (${l.resist} resistance)</option>`).join("")}
+      </select>
+      <div id="tiefling_hint" class="hint" style="margin-top:0.3rem">${(()=>{const l=TIEFLING_LEGACIES.find(x=>x.name===ch.tiefling_legacy);return l?`Lv1: ${l.l1} · Lv3: ${l.l3} · Lv5: ${l.l5}`:''})()}</div>
+    </div>
     <div id="species_info" class="info-panel" style="display:none"></div>
   `;
   if (isSrd && ch.species) fetchAndShowInfo(`${ch.species} species traits`, "species_info", "any", ch.species);
@@ -846,8 +902,32 @@ function onSpeciesChange() {
   const val = document.getElementById("f_species").value;
   document.getElementById("species_custom").style.display = val === "__custom__" ? "block" : "none";
   document.getElementById("dragon_ancestry_field").style.display = val === "Dragonborn" ? "block" : "none";
+  document.getElementById("elf_lineage_field").style.display    = val === "Elf"       ? "block" : "none";
+  document.getElementById("goliath_ancestry_field").style.display = val === "Goliath" ? "block" : "none";
+  document.getElementById("gnome_lineage_field").style.display  = val === "Gnome"     ? "block" : "none";
+  document.getElementById("tiefling_legacy_field").style.display = val === "Tiefling" ? "block" : "none";
   if (val && val !== "__custom__") fetchAndShowInfo(`${val} species traits`, "species_info", "any", val);
   else document.getElementById("species_info").style.display = "none";
+}
+function updateElfLineageHint() {
+  const v = document.getElementById("f_elf_lineage")?.value;
+  const l = ELF_LINEAGES.find(x=>x.name===v);
+  document.getElementById("elf_lineage_hint").textContent = l ? `Lv1: ${l.l1} · Lv3: ${l.l3} · Lv5: ${l.l5}` : "";
+}
+function updateGoliathHint() {
+  const v = document.getElementById("f_goliath_ancestry")?.value;
+  const a = GOLIATH_ANCESTRIES.find(x=>x.name===v);
+  document.getElementById("goliath_hint").textContent = a?.desc || "";
+}
+function updateGnomeHint() {
+  const v = document.getElementById("f_gnome_lineage")?.value;
+  const l = GNOME_LINEAGES.find(x=>x.name===v);
+  document.getElementById("gnome_hint").textContent = l?.desc || "";
+}
+function updateTieflingHint() {
+  const v = document.getElementById("f_tiefling_legacy")?.value;
+  const l = TIEFLING_LEGACIES.find(x=>x.name===v);
+  document.getElementById("tiefling_hint").textContent = l ? `Lv1: ${l.l1} · Lv3: ${l.l3} · Lv5: ${l.l5}` : "";
 }
 
 function collectStep1() {
@@ -860,7 +940,11 @@ function collectStep1() {
     ch.species = sel;
     ch.species_srd = true;
   }
-  ch.dragon_ancestry = document.getElementById("f_dragon_ancestry")?.value || ch.dragon_ancestry;
+  ch.dragon_ancestry   = document.getElementById("f_dragon_ancestry")?.value  || ch.dragon_ancestry;
+  ch.elf_lineage       = document.getElementById("f_elf_lineage")?.value       || ch.elf_lineage;
+  ch.goliath_ancestry  = document.getElementById("f_goliath_ancestry")?.value  || ch.goliath_ancestry;
+  ch.gnome_lineage     = document.getElementById("f_gnome_lineage")?.value     || ch.gnome_lineage;
+  ch.tiefling_legacy   = document.getElementById("f_tiefling_legacy")?.value   || ch.tiefling_legacy;
 }
 
 // ── Step 2: Class ─────────────────────────────────────────────────────────────
@@ -1308,9 +1392,33 @@ function renderStep6(el) {
       <div class="hint">Traits not available — non-SRD species.</div>` : '';
         return `
       <div class="section-title">Species — ${esc(ch.species)}</div>
-      <div class="hint" style="margin-bottom:0.6rem">Size: ${sp.size} · Speed: ${sp.speed}${ch.dragon_ancestry ? ' · Ancestry: '+ch.dragon_ancestry+' ('+((DRAGON_ANCESTRY.find(d=>d.name===ch.dragon_ancestry)||{}).damage||'')+')' : ''}</div>
+      ${(()=>{
+        const parts = [`Size: ${sp.size}`, `Speed: ${sp.speed}`];
+        if (ch.dragon_ancestry) { const d=DRAGON_ANCESTRY.find(x=>x.name===ch.dragon_ancestry); parts.push(`Draconic Ancestry: ${ch.dragon_ancestry}${d?' ('+d.damage+')':''}`); }
+        if (ch.elf_lineage)     { const l=ELF_LINEAGES.find(x=>x.name===ch.elf_lineage);    parts.push(`Lineage: ${ch.elf_lineage}`); }
+        if (ch.goliath_ancestry){ parts.push(`Giant Ancestry: ${ch.goliath_ancestry}`); }
+        if (ch.gnome_lineage)   { parts.push(`Lineage: ${ch.gnome_lineage}`); }
+        if (ch.tiefling_legacy) { const l=TIEFLING_LEGACIES.find(x=>x.name===ch.tiefling_legacy); parts.push(`Legacy: ${ch.tiefling_legacy}${l?' ('+l.resist+' resistance)':''}`); }
+        return `<div class="hint" style="margin-bottom:0.6rem">${parts.join(' · ')}</div>`;
+      })()}
       <ul class="trait-list">
-        ${sp.traits.map(t => `<li><strong>${esc(t.name)}.</strong> ${esc(t.desc)}</li>`).join("")}
+        ${sp.traits.map(t => {
+          let extra = '';
+          if (t.name === 'Elven Lineage' && ch.elf_lineage) {
+            const l = ELF_LINEAGES.find(x=>x.name===ch.elf_lineage);
+            extra = l ? ` <em style="color:#a09070">(${ch.elf_lineage}: Lv1 ${l.l1} · Lv3 ${l.l3} · Lv5 ${l.l5})</em>` : '';
+          } else if (t.name === 'Giant Ancestry' && ch.goliath_ancestry) {
+            const a = GOLIATH_ANCESTRIES.find(x=>x.name===ch.goliath_ancestry);
+            extra = a ? ` <em style="color:#a09070">(${ch.goliath_ancestry}: ${a.desc})</em>` : '';
+          } else if (t.name === 'Gnomish Lineage' && ch.gnome_lineage) {
+            const l = GNOME_LINEAGES.find(x=>x.name===ch.gnome_lineage);
+            extra = l ? ` <em style="color:#a09070">(${ch.gnome_lineage}: ${l.desc})</em>` : '';
+          } else if (t.name === 'Fiendish Legacy' && ch.tiefling_legacy) {
+            const l = TIEFLING_LEGACIES.find(x=>x.name===ch.tiefling_legacy);
+            extra = l ? ` <em style="color:#a09070">(${ch.tiefling_legacy}: Lv1 ${l.l1} · Lv3 ${l.l3} · Lv5 ${l.l5})</em>` : '';
+          }
+          return `<li><strong>${esc(t.name)}.</strong> ${esc(t.desc)}${extra}</li>`;
+        }).join("")}
       </ul>`;
       })()}
 
