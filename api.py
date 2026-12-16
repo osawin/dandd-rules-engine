@@ -477,6 +477,9 @@ main { width: 100%; max-width: 820px; padding: 1.5rem 1rem 2rem; flex: 1; }
 .info-panel { background: #22190e; border: 1px solid #3a3020; border-radius: 6px; padding: 0.9rem 1rem; margin-top: 0.8rem; font-size: 0.82rem; line-height: 1.6; color: #c8b898; }
 .info-panel .info-title { font-size: 0.72rem; color: #806a50; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.4rem; }
 .info-panel.loading { color: #806a50; }
+.skill-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 1rem; margin-top: 0.4rem; }
+.skill-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: #c8b898; cursor: pointer; padding: 0.1rem 0; }
+.skill-check input { accent-color: #c9a84c; cursor: pointer; }
 .info-panel p { margin: 0.3em 0; }
 .info-panel strong { color: #e8dcc8; }
 .info-panel em { font-style: italic; }
@@ -575,11 +578,42 @@ const STEPS = ["Name & Basics","Species","Class","Ability Scores","Background","
 let current = 0;
 let ch = loadCharacter();
 
+const DRAGON_ANCESTRY = [
+  {name:"Black",   damage:"Acid"},    {name:"Blue",    damage:"Lightning"},
+  {name:"Brass",   damage:"Fire"},    {name:"Bronze",  damage:"Lightning"},
+  {name:"Copper",  damage:"Acid"},    {name:"Gold",    damage:"Fire"},
+  {name:"Green",   damage:"Poison"},  {name:"Red",     damage:"Fire"},
+  {name:"Silver",  damage:"Cold"},    {name:"White",   damage:"Cold"},
+];
+
+const CLASS_SKILLS = {
+  Barbarian: { count:2, from:["Animal Handling","Athletics","Intimidation","Nature","Perception","Survival"] },
+  Bard:      { count:3, from:["Acrobatics","Animal Handling","Arcana","Athletics","Deception","History","Insight","Intimidation","Investigation","Medicine","Nature","Perception","Performance","Persuasion","Religion","Sleight of Hand","Stealth","Survival"] },
+  Cleric:    { count:2, from:["History","Insight","Medicine","Persuasion","Religion"] },
+  Druid:     { count:2, from:["Animal Handling","Arcana","Insight","Medicine","Nature","Perception","Religion","Survival"] },
+  Fighter:   { count:2, from:["Acrobatics","Animal Handling","Athletics","History","Insight","Intimidation","Perception","Survival"] },
+  Monk:      { count:2, from:["Acrobatics","Athletics","History","Insight","Religion","Stealth"] },
+  Paladin:   { count:2, from:["Athletics","Insight","Intimidation","Medicine","Persuasion","Religion"] },
+  Ranger:    { count:3, from:["Animal Handling","Athletics","Insight","Investigation","Nature","Perception","Stealth","Survival"] },
+  Rogue:     { count:4, from:["Acrobatics","Athletics","Deception","Insight","Intimidation","Investigation","Perception","Performance","Persuasion","Sleight of Hand","Stealth"] },
+  Sorcerer:  { count:2, from:["Arcana","Deception","Insight","Intimidation","Persuasion","Religion"] },
+  Warlock:   { count:2, from:["Arcana","Deception","History","Intimidation","Investigation","Nature","Religion"] },
+  Wizard:    { count:2, from:["Arcana","History","Insight","Investigation","Medicine","Religion"] },
+};
+
+const BG_SKILLS = {
+  Acolyte:  ["Insight","Religion"],
+  Criminal: ["Deception","Stealth"],
+  Sage:     ["Arcana","History"],
+  Soldier:  ["Athletics","Intimidation"],
+};
+
 function defaultCharacter() {
   return {
     name: "", pronouns: "", alignment: "",
-    species: "", species_srd: true, species_notes: "",
+    species: "", species_srd: true, species_notes: "", dragon_ancestry: "",
     cls: "", cls_srd: true, level: 1, subclass: "", subclass_srd: false,
+    skill_profs: [],
     background: "", background_srd: true,
     abilities: { STR: 10, DEX: 10, CON: 10, INT: 10, WIS: 10, CHA: 10 },
     equipment: "", notes: "",
@@ -662,6 +696,13 @@ function renderStep1(el) {
         <div class="hint">Not in the SRD — will appear on your sheet as a placeholder. Racial traits won't be looked up automatically.</div>
       </div>
     </div>
+    <div id="dragon_ancestry_field" class="field" style="display:${ch.species==='Dragonborn'?'block':'none'}">
+      <label>Draconic Ancestry</label>
+      <select id="f_dragon_ancestry">
+        <option value="">— choose dragon type —</option>
+        ${DRAGON_ANCESTRY.map(d=>`<option value="${d.name}" ${ch.dragon_ancestry===d.name?"selected":""}>${d.name} (${d.damage})</option>`).join("")}
+      </select>
+    </div>
     <div id="species_info" class="info-panel" style="display:none"></div>
   `;
   if (isSrd && ch.species) fetchAndShowInfo(`${ch.species} species traits`, "species_info", "any", ch.species);
@@ -670,6 +711,7 @@ function renderStep1(el) {
 function onSpeciesChange() {
   const val = document.getElementById("f_species").value;
   document.getElementById("species_custom").style.display = val === "__custom__" ? "block" : "none";
+  document.getElementById("dragon_ancestry_field").style.display = val === "Dragonborn" ? "block" : "none";
   if (val && val !== "__custom__") fetchAndShowInfo(`${val} species traits`, "species_info", "any", val);
   else document.getElementById("species_info").style.display = "none";
 }
@@ -684,6 +726,7 @@ function collectStep1() {
     ch.species = sel;
     ch.species_srd = true;
   }
+  ch.dragon_ancestry = document.getElementById("f_dragon_ancestry")?.value || ch.dragon_ancestry;
 }
 
 // ── Step 2: Class ─────────────────────────────────────────────────────────────
@@ -707,14 +750,41 @@ function renderStep2(el) {
       <input id="f_subclass" value="${esc(ch.subclass)}" placeholder="e.g. School of Evocation, Battle Master…">
       <div class="hint">Most subclasses are not in the SRD 5.2.1 and will be treated as placeholders.</div>
     </div>
+    <div id="skill_picker" style="display:${ch.cls in CLASS_SKILLS ? 'block':'none'}">
+      ${renderSkillPicker(ch.cls, ch.skill_profs)}
+    </div>
     <div id="cls_info" class="info-panel" style="display:none"></div>
   `;
   if (isSrd && ch.cls) fetchAndShowInfo(`${ch.cls} class features hit die saving throws`, "cls_info", "any", ch.cls);
 }
 
+function renderSkillPicker(cls, chosen) {
+  const cfg = CLASS_SKILLS[cls];
+  if (!cfg) return "";
+  const checked = new Set(chosen || []);
+  return `<div class="field"><label>Skill Proficiencies <span style="color:#806a50">(choose ${cfg.count})</span></label>
+    <div class="skill-picker">
+      ${cfg.from.map(s => `<label class="skill-check"><input type="checkbox" value="${s}" ${checked.has(s)?"checked":""} onchange="onSkillCheck(this,${cfg.count})"> ${s}</label>`).join("")}
+    </div>
+    <div id="skill_pick_hint" class="hint" style="margin-top:0.3rem">${chosen?.length||0} of ${cfg.count} chosen</div>
+  </div>`;
+}
+
+function onSkillCheck(el, max) {
+  const boxes = document.querySelectorAll('.skill-picker input[type=checkbox]');
+  const checked = [...boxes].filter(b => b.checked);
+  if (checked.length > max) { el.checked = false; return; }
+  document.getElementById("skill_pick_hint").textContent = `${checked.length} of ${max} chosen`;
+}
+
 function onClassChange() {
   const val = document.getElementById("f_cls").value;
   document.getElementById("cls_custom").style.display = val === "__custom__" ? "block" : "none";
+  const picker = document.getElementById("skill_picker");
+  if (val && CLASS_SKILLS[val]) {
+    picker.style.display = "block";
+    picker.innerHTML = renderSkillPicker(val, []);
+  } else { picker.style.display = "none"; }
   if (val && val !== "__custom__") fetchAndShowInfo(`${val} class features hit die saving throws`, "cls_info", "any", val);
   else document.getElementById("cls_info").style.display = "none";
 }
@@ -730,8 +800,9 @@ function collectStep2() {
     ch.cls_srd = true;
   }
   ch.subclass = document.getElementById("f_subclass")?.value.trim() || "";
-  // If subclass is specified and class is SRD, check if it appears to be non-SRD
-  ch.subclass_srd = false; // most aren't; user can verify
+  ch.subclass_srd = false;
+  const boxes = document.querySelectorAll('.skill-picker input[type=checkbox]:checked');
+  if (boxes.length) ch.skill_profs = [...boxes].map(b => b.value);
 }
 
 // ── Step 3: Ability Scores ────────────────────────────────────────────────────
@@ -856,9 +927,14 @@ function renderStep6(el) {
     hp = cls.hit_die + conMod + (level - 1) * (avg + conMod);
   }
 
+  // All skill proficiencies (class picks + background auto-skills)
+  const bgSkills = BG_SKILLS[ch.background] || [];
+  const allSkillProfs = new Set([...(ch.skill_profs || []), ...bgSkills]);
+
   // Passive Perception
   const wisMod = abilityMod(ab.WIS || 10);
-  const passPerc = 10 + wisMod; // simplified (no prof unless we track skills)
+  const percProf = allSkillProfs.has("Perception") ? pb : 0;
+  const passPerc = 10 + wisMod + percProf;
 
   // Spell slots
   let spellInfo = "";
@@ -893,7 +969,7 @@ function renderStep6(el) {
     <div class="sheet">
       <div class="sheet-name">${esc(ch.name) || "Unnamed Adventurer"}</div>
       <div class="sheet-sub">
-        ${[ch.species, ch.cls ? `${ch.cls}${ch.subclass ? ' ('+ch.subclass+')':''} ${level}` : '', ch.background, ch.alignment].filter(Boolean).join(" · ")}
+        ${[ch.species+(ch.dragon_ancestry?` (${ch.dragon_ancestry})`:''), ch.cls ? `${ch.cls}${ch.subclass ? ' ('+ch.subclass+')':''} ${level}` : '', ch.background, ch.alignment].filter(Boolean).join(" · ")}
         ${ch.pronouns ? `<span style="color:#806a50"> · ${esc(ch.pronouns)}</span>` : ""}
       </div>
 
@@ -924,10 +1000,15 @@ function renderStep6(el) {
         }).join("")}
       </div>` : ''}
 
-      <div class="section-title">Skills (ability mod only — add +${pb} for proficient skills)</div>
+      <div class="section-title">Skills <span style="font-size:0.7rem;color:#806a50;text-transform:none;letter-spacing:0">✦ = proficient</span></div>
       <div style="columns:2;gap:1rem;font-size:0.82rem;line-height:1.9;color:#c8b898">
-        ${skills.map(([name, attr]) => `${name}: ${modStr(abilityMod(ab[attr] || 10))}`).join("<br>")}
+        ${skills.map(([name, attr]) => {
+          const prof = allSkillProfs.has(name);
+          const total = abilityMod(ab[attr] || 10) + (prof ? pb : 0);
+          return `<span style="${prof?'color:#e8dcc8;font-weight:600':''}">${name}: ${modStr(total)}${prof?' ✦':''}</span>`;
+        }).join("<br>")}
       </div>
+      ${bgSkills.length ? `<div class="hint" style="margin-top:0.5rem">Background (${ch.background}): ${bgSkills.join(", ")}</div>` : ''}
 
       ${ch.equipment ? `
       <div class="section-title">Equipment</div>
