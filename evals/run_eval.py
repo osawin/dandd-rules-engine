@@ -12,6 +12,7 @@ Usage:
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -123,7 +124,7 @@ def main() -> None:
 
     store = VectorStore(persist_dir=CHROMA_DIR)
     engine = QueryEngine(store)
-    grader_client = anthropic.Anthropic()
+    grader_client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
     console.print(f"[bold]Running {len(cases)} test cases[/bold] (fast={args.fast})\n")
 

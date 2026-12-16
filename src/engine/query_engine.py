@@ -10,6 +10,7 @@ Flow per query:
 """
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from typing import Iterator
@@ -77,7 +78,7 @@ class QueryResult:
 class QueryEngine:
     def __init__(self, store: VectorStore):
         self._store = store
-        self._client = anthropic.Anthropic()
+        self._client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
         self._history: list[dict] = []  # simplified user/assistant pairs
 
     def reset_conversation(self) -> None:
